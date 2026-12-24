@@ -165,6 +165,14 @@ ce qui est parti chez le client doit se réimprimer à l'identique, même si
 les textes changent ensuite. Un texte écrit à la main dans le document
 l'emporte toujours.
 
+Chaque ligne porte un **rayon** — « Vis », « Maçonnerie », « Ferraillage » —
+tapé librement, proposé ensuite dans une liste déroulante pour l'écrire
+pareil partout ; le même rayon dans une autre casse rejoint celui qui
+existe. La liste arrive rangée par rayon puis par nom, ce qui n'en a pas
+ferme la marche, un filtre ne montre qu'un rayon à la fois, et la feuille
+imprimée porte un titre à chaque changement : elle se parcourt comme on
+traverse le dépôt.
+
 **Stock** est un pense-bête, pas une comptabilité matière : ni entrée, ni
 sortie, ni historique, ni valeur. Une ligne, une quantité, une unité — ce
 qu'on voit en ouvrant la porte du dépôt. Le bouton **Bibliothèque…** prend

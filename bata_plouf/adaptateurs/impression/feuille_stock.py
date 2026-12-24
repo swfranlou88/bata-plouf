@@ -4,6 +4,9 @@ Le même esprit que la feuille de chantier : noir et blanc, colonnes
 serrées, rien qui ne serve au dépôt. On choisit avant d'imprimer ce qu'on
 veut voir — les lignes comme les colonnes — parce qu'une liste de trente
 articles dont on n'en cherche que six ne se lit pas.
+
+Les lignes arrivent rangées par rayon : la feuille porte un titre à chaque
+changement, et se parcourt comme on traverse le dépôt.
 """
 
 from datetime import date
@@ -59,7 +62,18 @@ def html_stock(depot, lignes, colonnes) -> str:
         for cle, titre, _, _ in retenues)
 
     rangs = []
+    rayon_courant = None
     for ligne in lignes:
+        rayon = (ligne.categorie or "").strip()
+        if rayon != rayon_courant:
+            # Un titre de rayon à chaque changement : la feuille se suit
+            # étagère par étagère, comme on traverse le dépôt.
+            rayon_courant = rayon
+            rangs.append(
+                f"<tr><td colspan='{len(retenues)}' "
+                f"style='padding:9px 4px 3px 4px; font-weight:bold; "
+                f"border-bottom:{FILET};'>"
+                f"{echapper(rayon.upper() or 'SANS CATÉGORIE')}</td></tr>")
         cellules = "".join(
             f"<td align='{_alignement(cle)}' "
             f"style='border-bottom:{FILET}; padding:4px;'>"

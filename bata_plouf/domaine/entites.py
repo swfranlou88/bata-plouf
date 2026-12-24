@@ -450,12 +450,18 @@ class LigneStock(Archivable):
     designation: str = ""
     quantite: float = 0.0
     unite: str = "u"
+    # Le rayon où la ligne se range : « Vis », « Maçonnerie »… Un texte
+    # libre, inventé au fil du stock plutôt que choisi dans une liste
+    # figée — c'est le dépôt qui dicte ses rangements, pas le logiciel.
+    categorie: str = ""
     supprime_le: str = ""
     cree_le: str = field(default_factory=maintenant)
     modifie_le: str = field(default_factory=maintenant)
 
     def correspond(self, texte: str) -> bool:
-        return texte.lower() in (self.designation or "").lower()
+        cherche = texte.lower()
+        return (cherche in (self.designation or "").lower()
+                or cherche in (self.categorie or "").lower())
 
 
 # --- (dé)sérialisation ----------------------------------------------------

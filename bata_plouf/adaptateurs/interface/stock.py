@@ -10,17 +10,47 @@ from PySide6.QtCore import QMarginsF, Qt
 from PySide6.QtGui import QPageLayout, QPageSize, QTextDocument
 from PySide6.QtPrintSupport import QPrintPreviewDialog, QPrinter
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QDialog, QDialogButtonBox, QHBoxLayout,
-    QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout, QWidget,
+    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
+    QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QStyledItemDelegate,
+    QVBoxLayout, QWidget,
 )
 
 from ...domaine import LigneStock, UNITES, nombre
 from ..impression import COLONNES_STOCK, html_stock
 from .commun import (
-    CENTRE, Colonne, DROITE, annoncer, barre, bouton, discret, titre,
+    CENTRE, Colonne, DROITE, annoncer, barre, bouton, cle_texte, discret,
+    liste_deroulante, titre,
 )
 from .devis import DelegueChoix, DelegueNombre, DialogueChoixArticle
 from .vues import VueListe
+
+
+class DelegueCategorie(QStyledItemDelegate):
+    """Une liste déroulante qui accepte aussi ce qu'on tape.
+
+    Les rayons s'inventent au fil du dépôt : on propose ceux qui servent
+    déjà — pour écrire « Vis » de la même façon partout — sans interdire le
+    suivant.
+    """
+
+    def __init__(self, parent, categories):
+        super().__init__(parent)
+        self.categories = categories
+
+    def createEditor(self, parent, option, index):
+        boite = QComboBox(parent)
+        boite.setEditable(True)
+        boite.addItem("")
+        for categorie in self.categories():
+            boite.addItem(categorie)
+        return boite
+
+    def setEditorData(self, editeur, index):
+        editeur.setCurrentText(index.data(Qt.ItemDataRole.EditRole) or "")
+
+    def setModelData(self, editeur, modele, index):
+        modele.setData(index, editeur.currentText().strip(),
+                       Qt.ItemDataRole.EditRole)
 
 
 class VueStock(VueListe):
@@ -35,7 +65,13 @@ class VueStock(VueListe):
     colonnes_cherchees = (0,)
 
     def __init__(self, depot, parent=None):
+        self.categorie = liste_deroulante(
+            ["Toutes les catégories"] + depot.categories_stock())
         super().__init__(depot, parent)
+        self.categorie.currentIndexChanged.connect(self.rafraichir)
+        # Le filtre des rayons mange la place : sans cette largeur, le champ
+        # de recherche se réduit à trois lettres.
+        self.recherche.setMinimumWidth(210)
         # La quantité et l'unité se tapent dans le tableau : corriger « 3 »
         # en « 2 » ne vaut pas l'ouverture d'une fiche.
         self.tableau.setEditTriggers(
@@ -45,6 +81,8 @@ class VueStock(VueListe):
         self.tableau.setItemDelegateForColumn(
             1, DelegueNombre(self, decimales=2, maximum=999_999))
         self.tableau.setItemDelegateForColumn(2, DelegueChoix(UNITES, self))
+        self.tableau.setItemDelegateForColumn(
+            3, DelegueCategorie(self, self.depot.categories_stock))
 
     # --- la liste ---------------------------------------------------------
 
@@ -58,11 +96,35 @@ class VueStock(VueListe):
             Colonne("Unité", lambda l: l.unite, largeur=120,
                     alignement=CENTRE, poser=self._poser_unite,
                     brut=lambda l: l.unite),
+            Colonne("Catégorie", lambda l: l.categorie or "—", largeur=190,
+                    poser=self._poser_categorie,
+                    brut=lambda l: l.categorie),
         ]
 
     def charger(self):
-        return self.depot.stock(self.recherche.text().strip(),
-                                supprimes=self.archives)
+        categorie = self.categorie.currentText()
+        return self.depot.stock(
+            self.recherche.text().strip(),
+            categorie="" if categorie.startswith("Toutes") else categorie,
+            supprimes=self.archives)
+
+    def filtres(self):
+        return [self.categorie]
+
+    def rafraichir(self) -> None:
+        # Un rayon inventé à l'instant doit pouvoir servir de filtre tout de
+        # suite : la liste déroulante se refait à chaque passage.
+        connues = self.depot.categories_stock()
+        choisie = self.categorie.currentText()
+        if [self.categorie.itemText(i)
+                for i in range(1, self.categorie.count())] != connues:
+            self.categorie.blockSignals(True)
+            self.categorie.clear()
+            self.categorie.addItems(["Toutes les catégories"] + connues)
+            self.categorie.setCurrentIndex(
+                max(0, self.categorie.findText(choisie)))
+            self.categorie.blockSignals(False)
+        super().rafraichir()
 
     def libelle(self, ligne):
         return ligne.designation or "(sans nom)"
@@ -87,6 +149,25 @@ class VueStock(VueListe):
     def _poser_unite(self, ligne, valeur) -> None:
         ligne.unite = str(valeur)
         self.depot.enregistrer_ligne_stock(ligne)
+
+    def _poser_categorie(self, ligne, valeur) -> None:
+        ligne.categorie = self._rayon_connu(str(valeur).strip())
+        self.depot.enregistrer_ligne_stock(ligne)
+        # Le rayon décide de la place de la ligne : on la laisse rejoindre
+        # les siennes plutôt que de la garder où elle était.
+        self._signaler()
+
+    def _rayon_connu(self, rayon: str) -> str:
+        """Reprend l'orthographe déjà employée pour ce rayon, s'il existe.
+
+        « vis » tapé un jour et « Vis » le lendemain feraient deux étagères
+        pour la même boîte : on adopte celle qui existe plutôt que d'en
+        ouvrir une seconde.
+        """
+        for connu in self.depot.categories_stock():
+            if cle_texte(connu) == cle_texte(rayon):
+                return connu
+        return rayon
 
     # --- ajouter, modifier, supprimer -------------------------------------
 

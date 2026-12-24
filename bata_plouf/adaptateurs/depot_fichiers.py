@@ -508,17 +508,32 @@ class DepotFichiers:
 
     # --- stock -----------------------------------------------------------
 
-    def stock(self, recherche: str = "", supprimes: bool = False) -> list[LigneStock]:
-        """Ce qu'on a noté en magasin, dans l'ordre où on l'a écrit.
+    def stock(self, recherche: str = "", categorie: str = "",
+              supprimes: bool = False) -> list[LigneStock]:
+        """Ce qu'on a noté en magasin, rangé par rayon puis par nom.
 
-        Pas de tri par nom : on ajoute au fil de ce qu'on voit sur l'étagère,
-        et retrouver la ligne qu'on vient de poser importe plus que l'ordre
-        alphabétique. Le tableau se trie d'un clic si on en veut un autre.
+        Les vis avec les vis, la maçonnerie avec la maçonnerie : c'est ainsi
+        qu'on parcourt un dépôt, étagère après étagère. Ce qui n'a pas de
+        rayon ferme la marche plutôt que de s'intercaler. Le tableau se trie
+        autrement d'un clic sur un en-tête.
         """
         valeurs = [l for l in self._stock.values() if l.supprime == supprimes]
+        if categorie:
+            valeurs = [l for l in valeurs if l.categorie == categorie]
         if recherche:
             valeurs = [l for l in valeurs if l.correspond(recherche)]
-        return valeurs
+        return sorted(valeurs, key=lambda l: (not l.categorie,
+                                              (l.categorie or "").lower(),
+                                              (l.designation or "").lower()))
+
+    def categories_stock(self) -> list[str]:
+        """Les rayons déjà employés, pour les proposer sans les imposer."""
+        # Le tri départage aussi les variantes de casse : sans cela, « Vis »
+        # et « vis » s'échangeaient d'un lancement à l'autre — l'ordre d'un
+        # ensemble n'est pas le même deux fois — et le rayon proposé avec.
+        return sorted({l.categorie for l in self._stock.values()
+                       if not l.supprime and l.categorie},
+                      key=lambda c: (c.lower(), c))
 
     def une_ligne_stock(self, id_: str) -> LigneStock | None:
         return self._stock.get(id_)
