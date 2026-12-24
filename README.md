@@ -65,7 +65,8 @@ Récupérer les modifications : `git pull`.
 ## Les données
 
 Tout est dans `~/Documents/Bata-plouf/`, en JSON lisible : `clients.json`,
-`chantiers.json`, `articles.json`, `parametres.json`, `modele-devis.json`,
+`chantiers.json`, `articles.json`, `stock.json`, `parametres.json`,
+`modele-devis.json`,
 puis un fichier par devis et par facture, les PDF imprimés, et deux
 instantanés zippés dans `sauvegardes/`.
 
@@ -163,6 +164,16 @@ les Paramètres. À l'émission, en revanche, la facture fige son bas de page :
 ce qui est parti chez le client doit se réimprimer à l'identique, même si
 les textes changent ensuite. Un texte écrit à la main dans le document
 l'emporte toujours.
+
+**Stock** est un pense-bête, pas une comptabilité matière : ni entrée, ni
+sortie, ni historique, ni valeur. Une ligne, une quantité, une unité — ce
+qu'on voit en ouvrant la porte du dépôt. Le bouton **Bibliothèque…** prend
+le nom et l'unité dans le catalogue pour n'avoir pas à les retaper ;
+**+ Ligne libre** sert à ce qui n'y est pas. La quantité et l'unité se
+tapent directement dans le tableau, et un article déjà noté ne se dédouble
+pas. **Imprimer…** demande d'abord ce qu'on emporte : les lignes, cochées
+une à une avec un filtre pour s'y retrouver, et les colonnes — nom,
+quantité, unité, fournisseur, et une case à cocher pour pointer au stylo.
 
 La **composition fabrique le prix** : changer le temps de pose ou la matière
 d'un ouvrage refait son prix de vente — somme des composants à leur prix de

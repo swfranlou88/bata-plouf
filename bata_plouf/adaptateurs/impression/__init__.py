@@ -7,12 +7,14 @@
     document.py               l'ordre des blocs, et le choix entre les deux
     rendu.py                  pagination, pied de page, PDF, impression
     feuille_chantier.py       la liste de fournitures qu'on emporte
+    feuille_stock.py          l'état du stock, à emporter au dépôt
 """
 
 from .blocs import Contexte
 from .document import corps_html, html_document
 from .feuille_chantier import html_feuille
+from .feuille_stock import COLONNES_STOCK, html_stock
 from .rendu import RenduDocument
 
-__all__ = ["Contexte", "RenduDocument", "corps_html", "html_document",
-           "html_feuille"]
+__all__ = ["COLONNES_STOCK", "Contexte", "RenduDocument", "corps_html",
+           "html_document", "html_feuille", "html_stock"]

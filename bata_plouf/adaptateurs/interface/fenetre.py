@@ -17,6 +17,7 @@ from .devis import EditeurDevis, VueDevis
 from .factures import DialogueFacturer, EditeurFacture, VueFactures
 from .gabarit import VueGabarit
 from .parametres import VueParametres
+from .stock import VueStock
 from .vues import VueCatalogue, VueClients, VueOuvrages
 
 # L'ordre de la barre latérale reprend celui des catégories de l'accueil.
@@ -28,6 +29,7 @@ RUBRIQUES = [
     ("Ouvrages", "ouvrages"),
     ("Factures", "factures"),
     ("Chantiers", "chantiers"),
+    ("Stock", "stock"),
     ("Modèle du devis", "gabarit"),
     ("Paramètres", "parametres"),
 ]
@@ -61,6 +63,7 @@ class FenetrePrincipale(QMainWindow):
         self.vue_chantiers = VueChantiers(depot)
         self.vue_catalogue = VueCatalogue(depot)
         self.vue_ouvrages = VueOuvrages(depot)
+        self.vue_stock = VueStock(depot)
         self.vue_gabarit = VueGabarit(depot)
         self.vue_parametres = VueParametres(depot)
 
@@ -331,7 +334,8 @@ class FenetrePrincipale(QMainWindow):
         """Les écrans, dans l'ordre de la barre de navigation."""
         return (self.vue_accueil, self.vue_clients, self.vue_devis,
                 self.vue_catalogue, self.vue_ouvrages, self.vue_factures,
-                self.vue_chantiers, self.vue_gabarit, self.vue_parametres)
+                self.vue_chantiers, self.vue_stock, self.vue_gabarit,
+                self.vue_parametres)
 
     @staticmethod
     def rubrique(cle: str) -> int:

@@ -14,7 +14,8 @@ l'ancien logiciel. Il peut tourner et se tester seul.
 from .calculs import LigneTVA, Totaux, calculer_totaux, sous_totaux_sections, sou
 from .entites import (
     Archivable, Article, Chantier, Client, Composant, Devis, Facture,
-    LIBELLES_FACTURE, Ligne, MODES_PAIEMENT, STATUTS_CHANTIER, STATUTS_DEVIS,
+    LIBELLES_FACTURE, Ligne, LigneStock, MODES_PAIEMENT, STATUTS_CHANTIER,
+    STATUTS_DEVIS,
     STATUTS_FACTURE, Societe, TAUX_TVA, TYPES_ARTICLE, TYPES_FACTURE, UNITES,
     depuis_dict, en_dict, maintenant, nouvel_id,
 )
@@ -26,7 +27,7 @@ __all__ = [
     "Archivable", "Article", "Chantier", "Client", "Composant", "Depot",
     "Devis",
     "Facture", "Gabarit", "JournalFactures", "RegistreVentes", "LIBELLES_FACTURE", "Ligne",
-    "LigneTVA", "MODES_PAIEMENT", "STATUTS_CHANTIER", "STATUTS_DEVIS",
+    "LigneStock", "LigneTVA", "MODES_PAIEMENT", "STATUTS_CHANTIER", "STATUTS_DEVIS",
     "STATUTS_FACTURE", "Societe", "SourceDocuments", "TAUX_TVA", "TYPES_ARTICLE",
     "TYPES_FACTURE", "Totaux", "UNITES", "calculer_totaux", "date_fr", "date_iso",
     "depuis_dict", "en_dict", "euros", "maintenant", "nombre", "nouvel_id", "sou",

@@ -54,12 +54,18 @@ class Colonne:
     """Description d'une colonne de tableau en lecture seule."""
 
     def __init__(self, titre, extracteur, largeur=None, alignement=GAUCHE,
-                 gras=False, cle=None):
+                 gras=False, cle=None, poser=None, brut=None):
         self.titre = titre
         self.extracteur = extracteur
         self.largeur = largeur
         self.alignement = alignement
         self.gras = gras
+        # Une colonne qui se tape : « poser » reçoit l'élément et la valeur
+        # saisie, « brut » rend la valeur à mettre dans l'éditeur. Sans
+        # « poser », la colonne reste en lecture seule, comme toutes les
+        # autres listes de l'application.
+        self.poser = poser
+        self.brut = brut
         # Sur quoi trier quand on clique sur l'en-tête. Le texte affiché ne
         # peut pas servir dès qu'il est mis en forme : « 1 234,56 € » se
         # rangerait avant « 9,00 € », et « 02/01/2019 » avant « 15/11/2018 ».
@@ -109,6 +115,10 @@ class ModeleListe(QAbstractTableModel):
         colonne = self.colonnes[index.column()]
         if role == Qt.ItemDataRole.DisplayRole:
             return colonne.extracteur(self.elements[index.row()])
+        if role == Qt.ItemDataRole.EditRole and colonne.poser:
+            element = self.elements[index.row()]
+            return (colonne.brut(element) if colonne.brut
+                    else colonne.extracteur(element))
         if role == Qt.ItemDataRole.TextAlignmentRole:
             return colonne.alignement
         if role == Qt.ItemDataRole.FontRole and colonne.gras:
@@ -116,6 +126,25 @@ class ModeleListe(QAbstractTableModel):
             police.setBold(True)
             return police
         return None
+
+    def flags(self, index):
+        drapeaux = super().flags(index)
+        if index.isValid() and self.colonnes[index.column()].poser:
+            drapeaux |= Qt.ItemFlag.ItemIsEditable
+        return drapeaux
+
+    def setData(self, index, valeur, role=Qt.ItemDataRole.EditRole) -> bool:
+        if role != Qt.ItemDataRole.EditRole or not index.isValid():
+            return False
+        colonne = self.colonnes[index.column()]
+        if not colonne.poser:
+            return False
+        try:
+            colonne.poser(self.elements[index.row()], valeur)
+        except (TypeError, ValueError):
+            return False
+        self.dataChanged.emit(index, index)
+        return True
 
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
         if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:

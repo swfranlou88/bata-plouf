@@ -431,6 +431,33 @@ class Facture(Archivable):
     def totaux(self) -> "Totaux":
         return calculer_totaux(self)
 
+@dataclass
+class LigneStock(Archivable):
+    """Ce qu'il reste en magasin, noté à la main.
+
+    Un pense-bête, pas une comptabilité matière : ni entrée, ni sortie, ni
+    historique, ni valeur. Ce qu'on voit en ouvrant la porte du dépôt, et
+    qu'on corrige quand ça change.
+
+    La ligne vient de la bibliothèque pour n'avoir pas à retaper le nom, et
+    garde alors le lien vers la fiche — de quoi retrouver son fournisseur à
+    l'impression. Une ligne écrite à la main n'a pas de fiche derrière elle,
+    et c'est très bien ainsi.
+    """
+
+    id: str = field(default_factory=nouvel_id)
+    article_id: str = ""
+    designation: str = ""
+    quantite: float = 0.0
+    unite: str = "u"
+    supprime_le: str = ""
+    cree_le: str = field(default_factory=maintenant)
+    modifie_le: str = field(default_factory=maintenant)
+
+    def correspond(self, texte: str) -> bool:
+        return texte.lower() in (self.designation or "").lower()
+
+
 # --- (dé)sérialisation ----------------------------------------------------
 
 

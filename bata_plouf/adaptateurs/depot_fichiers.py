@@ -33,7 +33,7 @@ from pathlib import Path
 from .systeme import dossier_documents
 from ..domaine.gabarit import Gabarit
 from ..domaine import (
-    Article, Chantier, Client, Devis, Facture, Societe,
+    Article, Chantier, Client, Devis, Facture, LigneStock, Societe,
     depuis_dict, en_dict, nouvel_id,
 )
 
@@ -123,6 +123,10 @@ class DepotFichiers:
         return self.racine / "articles.json"
 
     @property
+    def f_stock(self) -> Path:
+        return self.racine / "stock.json"
+
+    @property
     def f_compteurs(self) -> Path:
         return self.racine / "compteurs.json"
 
@@ -161,6 +165,8 @@ class DepotFichiers:
                            (depuis_dict(Chantier, d) for d in lire_json(self.f_chantiers, []))}
         self._articles = {a.id: a for a in
                           (depuis_dict(Article, d) for d in lire_json(self.f_articles, []))}
+        self._stock = {l.id: l for l in
+                       (depuis_dict(LigneStock, d) for d in lire_json(self.f_stock, []))}
         self.compteurs = lire_json(self.f_compteurs, {})
 
         self._devis = {}
@@ -499,6 +505,48 @@ class DepotFichiers:
 
     def _ecrire_articles(self) -> None:
         ecrire_json(self.f_articles, [en_dict(a) for a in self._articles.values()])
+
+    # --- stock -----------------------------------------------------------
+
+    def stock(self, recherche: str = "", supprimes: bool = False) -> list[LigneStock]:
+        """Ce qu'on a noté en magasin, dans l'ordre où on l'a écrit.
+
+        Pas de tri par nom : on ajoute au fil de ce qu'on voit sur l'étagère,
+        et retrouver la ligne qu'on vient de poser importe plus que l'ordre
+        alphabétique. Le tableau se trie d'un clic si on en veut un autre.
+        """
+        valeurs = [l for l in self._stock.values() if l.supprime == supprimes]
+        if recherche:
+            valeurs = [l for l in valeurs if l.correspond(recherche)]
+        return valeurs
+
+    def une_ligne_stock(self, id_: str) -> LigneStock | None:
+        return self._stock.get(id_)
+
+    def enregistrer_ligne_stock(self, ligne: LigneStock) -> LigneStock:
+        ligne.modifie_le = datetime.now().isoformat(timespec="seconds")
+        self._stock[ligne.id] = ligne
+        self._ecrire_stock()
+        return ligne
+
+    def supprimer_ligne_stock(self, id_: str, definitif: bool = False) -> None:
+        ligne = self._stock.get(id_)
+        if ligne is None:
+            return
+        if definitif:
+            del self._stock[id_]
+        else:
+            ligne.supprime_le = datetime.now().isoformat(timespec="seconds")
+        self._ecrire_stock()
+
+    def restaurer_ligne_stock(self, id_: str) -> None:
+        ligne = self._stock.get(id_)
+        if ligne is not None:
+            ligne.supprime_le = ""
+            self._ecrire_stock()
+
+    def _ecrire_stock(self) -> None:
+        ecrire_json(self.f_stock, [en_dict(l) for l in self._stock.values()])
 
     # --- devis -----------------------------------------------------------
 
