@@ -165,6 +165,13 @@ ce qui est parti chez le client doit se réimprimer à l'identique, même si
 les textes changent ensuite. Un texte écrit à la main dans le document
 l'emporte toujours.
 
+Sur l'écran des clients, **Imprimer l'enveloppe…** ouvre l'aperçu d'une
+enveloppe DL (220 × 110 mm) : l'expéditeur en haut à gauche, l'adresse du
+client dans le quart inférieur droit, la ligne du code postal en capitales
+— c'est celle que les machines de tri lisent. Le format se change dans
+l'aperçu pour une enveloppe d'un autre gabarit. Un client sans adresse le
+dit au lieu d'imprimer une feuille vide.
+
 Chaque ligne porte un **rayon** — « Vis », « Maçonnerie », « Ferraillage » —
 tapé librement, proposé ensuite dans une liste déroulante pour l'écrire
 pareil partout ; le même rayon dans une autre casse rejoint celui qui

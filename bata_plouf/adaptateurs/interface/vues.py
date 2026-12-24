@@ -6,6 +6,7 @@ regarde les fiches actives ou la corbeille.
 """
 
 from PySide6.QtCore import Signal
+from PySide6.QtPrintSupport import QPrintPreviewDialog, QPrinter
 from PySide6.QtWidgets import (
     QAbstractItemView, QCheckBox, QDialog, QHeaderView, QLineEdit, QTableView,
     QVBoxLayout, QWidget,
@@ -18,6 +19,7 @@ from .commun import (
     alerter, amorce, annoncer, barre, bouton, cle_numero, confirmer, discret,
     infobulles_si_tronque, liste_deroulante, titre,
 )
+from ..impression import RenduEnveloppe
 from .dialogues import DialogueArticle, DialogueClient
 
 
@@ -216,6 +218,34 @@ class VueClients(VueListe):
     mot_element = "client"
     libelle_nouveau = "Nouveau client"
     indication_recherche = "Nom, ville, téléphone, courriel…"
+
+    def actions(self):
+        return [bouton("Imprimer l'enveloppe…", self.imprimer_enveloppe)]
+
+    def imprimer_enveloppe(self) -> None:
+        """L'adresse du client sur une enveloppe, prête à partir.
+
+        Le courrier d'un maçon tient en deux lettres par mois : il n'y a
+        pas de publipostage à faire, seulement une adresse à ne pas
+        recopier à la main.
+        """
+        client = self.selection()
+        if client is None:
+            return
+        if not (client.adresse or client.ville):
+            alerter(self, "Pas d'adresse",
+                    f"{client.libelle} n'a pas d'adresse dans sa fiche : "
+                    "il n'y a rien à écrire sur l'enveloppe.")
+            return
+
+        rendu = RenduEnveloppe(self.depot, client)
+        imprimante = QPrinter(QPrinter.PrinterMode.HighResolution)
+        rendu.preparer(imprimante)
+        apercu = QPrintPreviewDialog(imprimante, self)
+        apercu.setWindowTitle(f"Enveloppe — {client.libelle}")
+        apercu.resize(900, 620)
+        apercu.paintRequested.connect(rendu.peindre)
+        apercu.exec()
 
     def colonnes(self):
         return [
