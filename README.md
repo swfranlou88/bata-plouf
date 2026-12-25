@@ -165,6 +165,10 @@ ce qui est parti chez le client doit se réimprimer à l'identique, même si
 les textes changent ensuite. Un texte écrit à la main dans le document
 l'emporte toujours.
 
+Le même bouton est dans la fiche du client, à côté d'Enregistrer : il
+imprime sans refermer la fiche, et emporte l'adresse **telle qu'on vient de
+la taper**, même pas encore enregistrée.
+
 Sur l'écran des clients, **Imprimer l'enveloppe…** ouvre l'aperçu d'une
 enveloppe DL (220 × 110 mm) : l'expéditeur en haut à gauche, l'adresse du
 client dans le quart inférieur droit, la ligne du code postal en capitales

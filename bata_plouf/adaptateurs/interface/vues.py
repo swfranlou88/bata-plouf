@@ -6,7 +6,6 @@ regarde les fiches actives ou la corbeille.
 """
 
 from PySide6.QtCore import Signal
-from PySide6.QtPrintSupport import QPrintPreviewDialog, QPrinter
 from PySide6.QtWidgets import (
     QAbstractItemView, QCheckBox, QDialog, QHeaderView, QLineEdit, QTableView,
     QVBoxLayout, QWidget,
@@ -16,10 +15,10 @@ from ...domaine import TYPES_ARTICLE, euros, nombre
 from ..depot_fichiers import ErreurReference
 from .commun import (
     CENTRE, Colonne, DROITE, DelegueAmorce, ModeleListe, activer_le_tri,
-    alerter, amorce, annoncer, barre, bouton, cle_numero, confirmer, discret,
+    alerter, amorce, annoncer, apercu_enveloppe, barre, bouton, cle_numero,
+    confirmer, discret,
     infobulles_si_tronque, liste_deroulante, titre,
 )
-from ..impression import RenduEnveloppe
 from .dialogues import DialogueArticle, DialogueClient
 
 
@@ -230,22 +229,8 @@ class VueClients(VueListe):
         recopier à la main.
         """
         client = self.selection()
-        if client is None:
-            return
-        if not (client.adresse or client.ville):
-            alerter(self, "Pas d'adresse",
-                    f"{client.libelle} n'a pas d'adresse dans sa fiche : "
-                    "il n'y a rien à écrire sur l'enveloppe.")
-            return
-
-        rendu = RenduEnveloppe(self.depot, client)
-        imprimante = QPrinter(QPrinter.PrinterMode.HighResolution)
-        rendu.preparer(imprimante)
-        apercu = QPrintPreviewDialog(imprimante, self)
-        apercu.setWindowTitle(f"Enveloppe — {client.libelle}")
-        apercu.resize(900, 620)
-        apercu.paintRequested.connect(rendu.peindre)
-        apercu.exec()
+        if client is not None:
+            apercu_enveloppe(self, self.depot, client)
 
     def colonnes(self):
         return [
@@ -274,7 +259,7 @@ class VueClients(VueListe):
         self.depot.restaurer_client(client.id)
 
     def nouveau(self):
-        dialogue = DialogueClient(self)
+        dialogue = DialogueClient(self, depot=self.depot)
         if dialogue.exec() == QDialog.DialogCode.Accepted:
             client = self.depot.enregistrer_client(dialogue.resultat())
             self._signaler()
@@ -284,7 +269,7 @@ class VueClients(VueListe):
         client = self.selection()
         if client is None:
             return
-        dialogue = DialogueClient(self, client)
+        dialogue = DialogueClient(self, client, depot=self.depot)
         if dialogue.exec() == QDialog.DialogCode.Accepted:
             client = self.depot.enregistrer_client(dialogue.resultat())
             self._signaler()

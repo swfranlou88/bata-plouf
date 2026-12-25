@@ -8,13 +8,13 @@ from PySide6.QtWidgets import (
 )
 
 from ...domaine import (
-    Article, Chantier, Client, Composant, STATUTS_CHANTIER,
-    TAUX_TVA, TYPES_ARTICLE, UNITES, euros, nombre, taux_tva_txt,
+    Article, Chantier, Client, Composant, STATUTS_CHANTIER, TAUX_TVA,
+    TYPES_ARTICLE, UNITES, depuis_dict, en_dict, euros, nombre, taux_tva_txt,
 )
 from ...domaine.chantier import est_du_temps
 from .commun import (
     CENTRE, DROITE, GAUCHE, barre, bouton, champ_date, champ_euros,
-    champ_texte, confirmer, decider_sortie, discret,
+    apercu_enveloppe, champ_texte, confirmer, decider_sortie, discret,
     ecouter_changements, etiquette_client, marquer_modifications,
     infobulles_si_tronque,
     liste_deroulante, rendre_cherchable, teinte_modifiee, valeur_date,
@@ -284,9 +284,10 @@ class DialogueBase(QDialog):
 
 
 class DialogueClient(DialogueBase):
-    def __init__(self, parent, client: Client | None = None):
+    def __init__(self, parent, client: Client | None = None, depot=None):
         super().__init__(parent, "Fiche client")
         self.client = client or Client()
+        self.depot = depot
         c = self.client
 
         self.numero = QLabel(c.numero or "attribué à l'enregistrement")
@@ -314,6 +315,7 @@ class DialogueClient(DialogueBase):
 
         self.type.currentTextChanged.connect(self._basculer)
         self._basculer(self.type.currentText())
+        self._poser_enveloppe()
 
     def _basculer(self, type_: str) -> None:
         pro = type_ == "professionnel"
@@ -323,8 +325,28 @@ class DialogueClient(DialogueBase):
             if etiquette:
                 etiquette.setVisible(pro)
 
+    def _poser_enveloppe(self) -> None:
+        """Un bouton d'action : il imprime sans refermer la fiche."""
+        if self.depot is None:
+            return
+        self.enveloppe = self.boutons.addButton(
+            "Imprimer l'enveloppe…", QDialogButtonBox.ButtonRole.ActionRole)
+        self.enveloppe.setAutoDefault(False)
+        # C'est l'adresse qu'on vient de taper qui part sur l'enveloppe,
+        # pas celle qui dort encore dans le fichier : on prend la fiche
+        # telle qu'elle est à l'écran.
+        self.enveloppe.clicked.connect(
+            lambda: apercu_enveloppe(self, self.depot, self.resultat()))
+
     def resultat(self) -> Client:
-        c = self.client
+        """La fiche telle qu'elle est tapée, sur une copie.
+
+        Sur une copie, parce que le dépôt garde les fiches en mémoire : si
+        l'on écrivait dans l'original, imprimer une enveloppe puis annuler
+        laisserait la liste montrer une adresse que le fichier ne porte
+        pas. L'enregistrement, lui, repose la copie à la place.
+        """
+        c = depuis_dict(Client, en_dict(self.client))
         c.type = self.type.currentText()
         c.societe = self.societe.text().strip()
         c.siret = self.siret.text().strip()

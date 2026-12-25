@@ -1022,6 +1022,33 @@ def marquer_modifications(ecarts, formulaires=(), groupes=()) -> None:
             if change else "")
 
 
+def apercu_enveloppe(parent, depot, client) -> bool:
+    """Ouvre l'aperçu de l'enveloppe d'un client ; faux s'il n'y a rien à écrire.
+
+    Le même geste depuis la liste et depuis la fiche : dans la fiche, c'est
+    l'adresse qu'on vient de corriger qui part sur l'enveloppe, pas celle
+    qui dort encore dans le fichier.
+    """
+    from PySide6.QtPrintSupport import QPrintPreviewDialog, QPrinter
+
+    from ..impression import RenduEnveloppe
+
+    if not (client.adresse or client.ville):
+        alerter(parent, "Pas d'adresse",
+                f"{client.libelle} n'a pas d'adresse : il n'y a rien à "
+                "écrire sur l'enveloppe.")
+        return False
+    rendu = RenduEnveloppe(depot, client)
+    imprimante = QPrinter(QPrinter.PrinterMode.HighResolution)
+    rendu.preparer(imprimante)
+    apercu = QPrintPreviewDialog(imprimante, parent)
+    apercu.setWindowTitle(f"Enveloppe — {client.libelle}")
+    apercu.resize(900, 620)
+    apercu.paintRequested.connect(rendu.peindre)
+    apercu.exec()
+    return True
+
+
 def decider_sortie(parent, ecarts, quoi: str = "la fiche") -> str:
     """« enregistrer », « quitter » ou « rester », selon ce qu'on répond.
 
