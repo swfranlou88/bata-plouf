@@ -29,6 +29,7 @@ class Version:
 JOURNAL: tuple[Version, ...] = (
     Version(
         etiquette="0.4.0",
+        date="28 décembre 2026",
         nouveautes=(
             "Le stock se range en sections écrites à la main : on ouvre "
             "« PVC », on y pose ses lignes, et la suivante se range au "
