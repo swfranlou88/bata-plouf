@@ -788,9 +788,10 @@ class EditeurDevis(QWidget):
         for l in t.tva:
             lignes.append((f"TVA {taux_tva_txt(l.taux)}", euros(l.montant), False))
         lignes.append(("Total TTC", euros(t.total_ttc), True))
-        if self.devis.acompte_pct:
-            lignes.append((f"Acompte {nombre(self.devis.acompte_pct)} %", euros(t.acompte), False))
-            lignes.append(("Solde", euros(t.solde), False))
+        # Ni acompte ni solde ici : le récapitulatif de l'écran répond à
+        # une seule question — combien fait ce document —, et deux montants
+        # de plus sous le total se lisent de travers quand on y jette un
+        # œil. L'acompte reste dans son champ, et sur le devis imprimé.
 
         corps = "".join(
             f"<tr><td style='padding:2px 6px;'>{'<b>' if fort else ''}{libelle}"

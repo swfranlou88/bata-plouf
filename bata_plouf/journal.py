@@ -45,6 +45,10 @@ JOURNAL: tuple[Version, ...] = (
             "L'accueil s'ouvre sur les nouveautés. Les chiffres, les "
             "catégories et les raccourcis sont passés sur l'onglet "
             "« Tableau de bord », à côté.",
+            "Le récapitulatif du devis à l'écran s'en tient au total hors "
+            "taxes, à la TVA et au total TTC : l'acompte et le solde, deux "
+            "montants de plus sous le total, se lisaient de travers. Le "
+            "devis imprimé les garde.",
             "L'en-tête du devis et de la facture respire : les métiers ne "
             "touchent plus le trait, ni l'adresse qui le suit. Le courriel "
             "de l'entreprise s'y imprime dès qu'il est renseigné dans les "
