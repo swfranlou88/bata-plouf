@@ -53,7 +53,13 @@ def mm_en_px_css(mm: float) -> int:
 
 
 def echapper(texte) -> str:
-    """Échappe le texte saisi et conserve les retours à la ligne."""
+    """Échappe le texte saisi et conserve les retours à la ligne.
+
+    Pas de coupure à un nombre de caractères fixe : c'est le rendu qui
+    renvoie à la ligne, à la largeur réelle de la case. Une phrase coupée
+    à cinquante signes se casse au milieu d'une ligne à moitié vide dès
+    que la case est large, et déborde encore dès qu'elle est étroite.
+    """
     return _html.escape(str(texte or "")).replace("\n", "<br>")
 
 

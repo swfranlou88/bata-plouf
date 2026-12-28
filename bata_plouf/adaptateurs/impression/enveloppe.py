@@ -57,6 +57,11 @@ def lignes_expediteur(societe) -> list[str]:
     ville = f"{societe.cp} {societe.ville}".strip()
     if ville:
         lignes.append(ville)
+    # Le téléphone sous l'adresse : c'est par là qu'un courrier retourné
+    # revient le plus vite à l'entreprise.
+    telephone = (societe.telephone or "").strip()
+    if telephone:
+        lignes.append(f"Tél. {telephone}")
     return [l for l in lignes if l]
 
 
@@ -77,12 +82,19 @@ class RenduEnveloppe:
         imprimante.setFullPage(True)
 
     def peindre(self, imprimante) -> None:
-        from PySide6.QtGui import QPainter
+        from PySide6.QtGui import QColor, QPainter
 
         dpi = imprimante.resolution()
         par_mm = dpi / 25.4
         peintre = QPainter(imprimante)
-        peintre.setPen(peintre.pen())
+        # L'aperçu de macOS n'ouvre la page qu'au premier aplat : une page
+        # qui ne porte que du texte y reste blanche, et l'on croit n'avoir
+        # rien à imprimer. On pose donc le papier avant d'écrire dessus —
+        # du blanc sur du blanc ne coûte rien à l'impression.
+        peintre.fillRect(peintre.viewport(), QColor("white"))
+        # Et la plume en noir sans rien supposer de celle que le moteur
+        # d'impression nous tend.
+        peintre.setPen(QColor("black"))
 
         def bloc(lignes, depart, taille_pt) -> None:
             police = QFont("Helvetica")
@@ -95,8 +107,18 @@ class RenduEnveloppe:
                 peintre.drawText(int(x), int(y), ligne)
                 y += hauteur
 
+        # La page de l'aperçu n'est pas toujours la DL : on peut en changer
+        # avant d'imprimer. Le destinataire glisse alors pour rester sur le
+        # papier plutôt que d'aller se peindre hors de la feuille.
+        largeur_mm = peintre.viewport().width() / par_mm
+        hauteur_mm = peintre.viewport().height() / par_mm
+        destinataire = (
+            min(DESTINATAIRE[0], max(EXPEDITEUR[0], largeur_mm - 70.0)),
+            min(DESTINATAIRE[1], max(EXPEDITEUR[1] + 20.0, hauteur_mm - 40.0)),
+        )
+
         bloc(lignes_expediteur(self.depot.societe), EXPEDITEUR,
              TAILLE_EXPEDITEUR)
-        bloc(lignes_destinataire(self.client), DESTINATAIRE,
+        bloc(lignes_destinataire(self.client), destinataire,
              TAILLE_DESTINATAIRE)
         peintre.end()
