@@ -179,6 +179,21 @@ class ModeleListe(QAbstractTableModel):
         self.tri = None
 
 
+def hauteur_de_lignes(tableau, lignes: int) -> int:
+    """La hauteur qu'il faut à un tableau pour montrer tant de lignes.
+
+    Un tableau qui prend la place qu'on lui laisse en montre trois sur un
+    petit écran et quinze sur un grand : on ne lit pas la même liste selon
+    la fenêtre. On lui donne donc une hauteur, et c'est l'ascenseur qui
+    s'occupe du reste.
+    """
+    par_ligne = tableau.verticalHeader().defaultSectionSize()
+    entete = tableau.horizontalHeader().sizeHint().height()
+    # Deux pixels de cadre : sans eux, la dernière ligne est coupée en deux
+    # et l'on croit qu'il en manque une.
+    return entete + lignes * par_ligne + 2
+
+
 def activer_le_tri(tableau, modele):
     """Branche le tri au clic sur les en-têtes d'un tableau.
 

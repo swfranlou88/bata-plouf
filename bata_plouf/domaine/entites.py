@@ -446,22 +446,29 @@ class LigneStock(Archivable):
     """
 
     id: str = field(default_factory=nouvel_id)
+    # « section » pour un intitulé de rayon — « PVC », « Vis » —, qui ne
+    # porte qu'un nom et commande ce qui le suit ; « article » pour ce
+    # qu'on compte. Le dépôt dicte ses rangements, pas le logiciel : les
+    # sections s'écrivent à la main, dans l'ordre où l'on range.
+    type: str = "article"
     article_id: str = ""
     designation: str = ""
     quantite: float = 0.0
     unite: str = "u"
-    # Le rayon où la ligne se range : « Vis », « Maçonnerie »… Un texte
-    # libre, inventé au fil du stock plutôt que choisi dans une liste
-    # figée — c'est le dépôt qui dicte ses rangements, pas le logiciel.
-    categorie: str = ""
+    # La place de la ligne dans la feuille. C'est la main qui la décide,
+    # en déplaçant les lignes : aucun tri ne saurait deviner l'ordre d'un
+    # dépôt, qui est celui des étagères.
+    rang: int = 0
     supprime_le: str = ""
     cree_le: str = field(default_factory=maintenant)
     modifie_le: str = field(default_factory=maintenant)
 
+    @property
+    def est_section(self) -> bool:
+        return self.type == "section"
+
     def correspond(self, texte: str) -> bool:
-        cherche = texte.lower()
-        return (cherche in (self.designation or "").lower()
-                or cherche in (self.categorie or "").lower())
+        return texte.lower() in (self.designation or "").lower()
 
 
 # --- (dé)sérialisation ----------------------------------------------------

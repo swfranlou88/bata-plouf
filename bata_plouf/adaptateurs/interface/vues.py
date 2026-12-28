@@ -58,9 +58,9 @@ class VueListe(QWidget):
         self.corbeille.toggled.connect(self._basculer)
 
         self.compteur = discret("")
-        self.modele = ModeleListe(self.colonnes())
+        self.modele = self.fabriquer_modele()
 
-        self.tableau = QTableView()
+        self.tableau = self.fabriquer_tableau()
         self.tableau.setModel(self.modele)
         self.tableau.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.tableau.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -91,6 +91,14 @@ class VueListe(QWidget):
         self._basculer(False)
 
     # --- à préciser dans les sous-classes --------------------------------
+
+    def fabriquer_modele(self):
+        """Le modèle du tableau ; une liste peut en vouloir un autre."""
+        return ModeleListe(self.colonnes())
+
+    def fabriquer_tableau(self) -> QTableView:
+        """Le tableau lui-même — le stock en veut un qui se réordonne."""
+        return QTableView()
 
     def colonnes(self) -> list[Colonne]:
         raise NotImplementedError

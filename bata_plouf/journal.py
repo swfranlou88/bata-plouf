@@ -30,6 +30,16 @@ JOURNAL: tuple[Version, ...] = (
     Version(
         etiquette="0.4.0",
         nouveautes=(
+            "Le stock se range en sections écrites à la main : on ouvre "
+            "« PVC », on y pose ses lignes, et la suivante se range au "
+            "bout de la section plutôt qu'en tête de liste.",
+            "Les lignes du stock se déplacent à la souris, d'une place à "
+            "l'autre ou d'une section à l'autre ; une section emporte "
+            "avec elle tout ce qu'elle tient.",
+            "La feuille du stock imprime un tableau par section, séparés "
+            "par un blanc, chacun sous son titre.",
+            "Le tableau du stock montre quinze lignes, petite fenêtre ou "
+            "grande, et l'on fait défiler pour voir la suite.",
             "L'accueil s'ouvre sur les nouveautés. Les chiffres, les "
             "catégories et les raccourcis sont passés sur l'onglet "
             "« Tableau de bord », à côté.",

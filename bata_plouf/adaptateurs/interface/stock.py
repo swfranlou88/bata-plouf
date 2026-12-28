@@ -2,55 +2,104 @@
 
 Pas d'entrées, pas de sorties, pas d'historique : un pense-bête. On prend
 le nom dans la bibliothèque pour n'avoir pas à le retaper, on écrit la
-quantité à côté, et on corrige quand ça change. La feuille s'imprime pour
-aller au dépôt, en ne gardant que les lignes et les colonnes voulues.
+quantité à côté, et on corrige quand ça change.
+
+La feuille se range en sections — « PVC », « Vis » — écrites à la main,
+dans l'ordre des étagères. Rien ne se trie tout seul : les lignes se
+déplacent à la souris, et c'est cet ordre-là qui s'imprime.
 """
 
-from PySide6.QtCore import QMarginsF, Qt
-from PySide6.QtGui import QPageLayout, QPageSize, QTextDocument
+from PySide6.QtCore import QMarginsF, Qt, Signal
+from PySide6.QtGui import QBrush, QColor, QFont, QPageLayout, QPageSize, QTextDocument
 from PySide6.QtPrintSupport import QPrintPreviewDialog, QPrinter
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
-    QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QStyledItemDelegate,
-    QVBoxLayout, QWidget,
+    QAbstractItemView, QCheckBox, QDialog, QDialogButtonBox, QLineEdit,
+    QListWidget, QListWidgetItem, QTableView, QVBoxLayout,
 )
 
 from ...domaine import LigneStock, UNITES, nombre
 from ..impression import COLONNES_STOCK, html_stock
 from .commun import (
-    CENTRE, Colonne, DROITE, annoncer, barre, bouton, cle_texte, discret,
-    liste_deroulante, titre,
+    CENTRE, Colonne, DROITE, ModeleListe, annoncer, barre, bouton, discret,
+    hauteur_de_lignes,
 )
 from .devis import DelegueChoix, DelegueNombre, DialogueChoixArticle
 from .vues import VueListe
 
+# Ce qu'on veut avoir sous les yeux sans faire défiler, quelle que soit la
+# taille de la fenêtre.
+LIGNES_VISIBLES = 15
 
-class DelegueCategorie(QStyledItemDelegate):
-    """Une liste déroulante qui accepte aussi ce qu'on tape.
 
-    Les rayons s'inventent au fil du dépôt : on propose ceux qui servent
-    déjà — pour écrire « Vis » de la même façon partout — sans interdire le
-    suivant.
-    """
+class ModeleStock(ModeleListe):
+    """Le tableau du magasin : des sections, et des lignes qui se déplacent."""
 
-    def __init__(self, parent, categories):
+    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+        ligne = self.element(index.row())
+        if ligne is not None and ligne.est_section:
+            if role == Qt.ItemDataRole.FontRole:
+                police = QFont()
+                police.setBold(True)
+                return police
+            if role == Qt.ItemDataRole.BackgroundRole:
+                return QBrush(QColor(0, 0, 0, 28))
+            # Une section n'a ni quantité ni unité : ses cases restent
+            # vides plutôt que d'afficher le zéro d'une ligne qui n'en est
+            # pas une.
+            if index.column() != 0 and role in (Qt.ItemDataRole.DisplayRole,
+                                                Qt.ItemDataRole.EditRole):
+                return None
+        return super().data(index, role)
+
+    def flags(self, index):
+        if not index.isValid():
+            # Déposer sous la dernière ligne, dans le vide du tableau.
+            return Qt.ItemFlag.ItemIsDropEnabled
+        drapeaux = super().flags(index)
+        drapeaux |= (Qt.ItemFlag.ItemIsDragEnabled
+                     | Qt.ItemFlag.ItemIsDropEnabled)
+        ligne = self.element(index.row())
+        if ligne is not None and ligne.est_section and index.column() != 0:
+            drapeaux &= ~Qt.ItemFlag.ItemIsEditable
+        return drapeaux
+
+    def supportedDropActions(self):
+        return Qt.DropAction.MoveAction
+
+
+class TableauRangeable(QTableView):
+    """Un tableau dont on déplace les lignes à la souris."""
+
+    deplacee = Signal(int, int)
+
+    def __init__(self, parent=None):
         super().__init__(parent)
-        self.categories = categories
+        self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.setDefaultDropAction(Qt.DropAction.MoveAction)
+        self.setDragDropOverwriteMode(False)
+        self.setDropIndicatorShown(True)
+        self.setDragEnabled(True)
+        self.viewport().setAcceptDrops(True)
 
-    def createEditor(self, parent, option, index):
-        boite = QComboBox(parent)
-        boite.setEditable(True)
-        boite.addItem("")
-        for categorie in self.categories():
-            boite.addItem(categorie)
-        return boite
+    def dropEvent(self, evenement) -> None:
+        """Dit d'où à où, et laisse la vue ranger ses données.
 
-    def setEditorData(self, editeur, index):
-        editeur.setCurrentText(index.data(Qt.ItemDataRole.EditRole) or "")
-
-    def setModelData(self, editeur, modele, index):
-        modele.setData(index, editeur.currentText().strip(),
-                       Qt.ItemDataRole.EditRole)
+        Qt sait déplacer les lignes d'un modèle, mais à sa façon : il les
+        retire pour les réinsérer, et un modèle qui n'est qu'une fenêtre
+        sur une liste du dépôt n'y survivrait pas. On se contente donc de
+        rapporter le geste.
+        """
+        depart = self.currentIndex().row()
+        index = self.indexAt(evenement.position().toPoint())
+        dessous = QAbstractItemView.DropIndicatorPosition.BelowItem
+        if index.isValid():
+            arrivee = index.row() + (1 if self.dropIndicatorPosition() == dessous
+                                     else 0)
+        else:
+            arrivee = self.model().rowCount()
+        evenement.accept()
+        if 0 <= depart < self.model().rowCount():
+            self.deplacee.emit(depart, arrivee)
 
 
 class VueStock(VueListe):
@@ -65,13 +114,7 @@ class VueStock(VueListe):
     colonnes_cherchees = (0,)
 
     def __init__(self, depot, parent=None):
-        self.categorie = liste_deroulante(
-            ["Toutes les catégories"] + depot.categories_stock())
         super().__init__(depot, parent)
-        self.categorie.currentIndexChanged.connect(self.rafraichir)
-        # Le filtre des rayons mange la place : sans cette largeur, le champ
-        # de recherche se réduit à trois lettres.
-        self.recherche.setMinimumWidth(210)
         # La quantité et l'unité se tapent dans le tableau : corriger « 3 »
         # en « 2 » ne vaut pas l'ouverture d'une fiche.
         self.tableau.setEditTriggers(
@@ -81,65 +124,85 @@ class VueStock(VueListe):
         self.tableau.setItemDelegateForColumn(
             1, DelegueNombre(self, decimales=2, maximum=999_999))
         self.tableau.setItemDelegateForColumn(2, DelegueChoix(UNITES, self))
-        self.tableau.setItemDelegateForColumn(
-            3, DelegueCategorie(self, self.depot.categories_stock))
+        # Pas de tri par en-tête ici : l'ordre est celui du dépôt, décidé à
+        # la main. Un clic qui le remplacerait par un ordre alphabétique
+        # ferait perdre le rangement sans pouvoir le rendre.
+        entetes = self.tableau.horizontalHeader()
+        entetes.setSectionsClickable(False)
+        entetes.setSortIndicatorShown(False)
+        entetes.setToolTip("")
+        self.modele.tri = None
+        # Quinze lignes sous les yeux, petite fenêtre ou grande : en voir
+        # trois obligeait à faire défiler pour lire la moitié d'un rayon.
+        self.tableau.setMinimumHeight(
+            hauteur_de_lignes(self.tableau, LIGNES_VISIBLES))
+
+    def fabriquer_modele(self):
+        return ModeleStock(self.colonnes())
+
+    def fabriquer_tableau(self) -> QTableView:
+        tableau = TableauRangeable()
+        tableau.deplacee.connect(self._deplacer)
+        return tableau
 
     # --- la liste ---------------------------------------------------------
 
     def colonnes(self):
         return [
-            Colonne("Article", lambda l: l.designation or "(sans nom)",
-                    gras=True, poser=self._poser_nom),
+            Colonne("Article", self._nom_affiche, gras=True,
+                    poser=self._poser_nom),
             Colonne("Quantité", lambda l: nombre(l.quantite, 2), largeur=130,
-                    alignement=DROITE, cle=lambda l: l.quantite,
-                    poser=self._poser_quantite, brut=lambda l: l.quantite),
+                    alignement=DROITE, poser=self._poser_quantite,
+                    brut=lambda l: l.quantite),
             Colonne("Unité", lambda l: l.unite, largeur=120,
                     alignement=CENTRE, poser=self._poser_unite,
                     brut=lambda l: l.unite),
-            Colonne("Catégorie", lambda l: l.categorie or "—", largeur=190,
-                    poser=self._poser_categorie,
-                    brut=lambda l: l.categorie),
         ]
 
-    def charger(self):
-        categorie = self.categorie.currentText()
-        return self.depot.stock(
-            self.recherche.text().strip(),
-            categorie="" if categorie.startswith("Toutes") else categorie,
-            supprimes=self.archives)
+    @staticmethod
+    def _nom_affiche(ligne) -> str:
+        if ligne.designation:
+            return ligne.designation
+        return "(section sans nom)" if ligne.est_section else "(sans nom)"
 
-    def filtres(self):
-        return [self.categorie]
+    def charger(self):
+        return self.depot.stock(self.recherche.text().strip(),
+                                supprimes=self.archives)
 
     def rafraichir(self) -> None:
-        # Un rayon inventé à l'instant doit pouvoir servir de filtre tout de
-        # suite : la liste déroulante se refait à chaque passage.
-        connues = self.depot.categories_stock()
-        choisie = self.categorie.currentText()
-        if [self.categorie.itemText(i)
-                for i in range(1, self.categorie.count())] != connues:
-            self.categorie.blockSignals(True)
-            self.categorie.clear()
-            self.categorie.addItems(["Toutes les catégories"] + connues)
-            self.categorie.setCurrentIndex(
-                max(0, self.categorie.findText(choisie)))
-            self.categorie.blockSignals(False)
         super().rafraichir()
+        # On ne déplace que dans la feuille entière : réordonner une liste
+        # filtrée reviendrait à ranger les lignes qu'on ne voit pas.
+        libre = self._ordre_libre()
+        self.tableau.setDragEnabled(libre)
+        self.tableau.setToolTip(
+            "" if libre else "Videz la recherche pour déplacer les lignes")
+        articles = len([l for l in self.modele.elements if not l.est_section])
+        quoi = "dans la corbeille" if self.archives else "au total"
+        self.compteur.setText(f"{articles} ligne(s) {quoi}")
+
+    def _ordre_libre(self) -> bool:
+        return not self.recherche.text().strip() and not self.archives
 
     def libelle(self, ligne):
+        if ligne.est_section:
+            return f"la section {ligne.designation or '(sans nom)'}"
         return ligne.designation or "(sans nom)"
 
     def actions(self):
-        return [bouton("+ Ligne libre", self.ligne_libre),
+        return [bouton("+ Section", self.nouvelle_section),
+                bouton("+ Ligne libre", self.ligne_libre),
                 bouton("Imprimer…", self.imprimer)]
 
     # --- ce qui se tape dans le tableau -----------------------------------
 
     def _poser_nom(self, ligne, valeur) -> None:
         ligne.designation = str(valeur).strip()
-        # Un nom tapé à la main ne vient plus d'une fiche : le lien tomberait
-        # faux, et l'impression irait chercher le fournisseur d'un autre.
-        ligne.article_id = ""
+        if not ligne.est_section:
+            # Un nom tapé à la main ne vient plus d'une fiche : le lien
+            # tomberait faux, et l'impression irait chercher le
+            # fournisseur d'un autre.
+            ligne.article_id = ""
         self.depot.enregistrer_ligne_stock(ligne)
 
     def _poser_quantite(self, ligne, valeur) -> None:
@@ -150,24 +213,38 @@ class VueStock(VueListe):
         ligne.unite = str(valeur)
         self.depot.enregistrer_ligne_stock(ligne)
 
-    def _poser_categorie(self, ligne, valeur) -> None:
-        ligne.categorie = self._rayon_connu(str(valeur).strip())
-        self.depot.enregistrer_ligne_stock(ligne)
-        # Le rayon décide de la place de la ligne : on la laisse rejoindre
-        # les siennes plutôt que de la garder où elle était.
+    # --- ranger la feuille ------------------------------------------------
+
+    def _deplacer(self, depart: int, arrivee: int) -> None:
+        """Déplace une ligne — ou une section avec tout ce qu'elle tient."""
+        if not self._ordre_libre():
+            return
+        lignes = list(self.modele.elements)
+        if not 0 <= depart < len(lignes):
+            return
+        bloc = [depart]
+        if lignes[depart].est_section:
+            # Une section emporte ses lignes : la laisser partir seule
+            # verserait son contenu dans le rayon d'au-dessus.
+            suivante = depart + 1
+            while suivante < len(lignes) and not lignes[suivante].est_section:
+                bloc.append(suivante)
+                suivante += 1
+        emportees = [lignes[rang] for rang in bloc]
+        restantes = [l for rang, l in enumerate(lignes) if rang not in set(bloc)]
+        place = max(0, min(arrivee - sum(1 for rang in bloc if rang < arrivee),
+                           len(restantes)))
+        restantes[place:place] = emportees
+        self.depot.ordonner_stock([l.id for l in restantes])
         self._signaler()
+        self._poser_curseur(emportees[0])
 
-    def _rayon_connu(self, rayon: str) -> str:
-        """Reprend l'orthographe déjà employée pour ce rayon, s'il existe.
-
-        « vis » tapé un jour et « Vis » le lendemain feraient deux étagères
-        pour la même boîte : on adopte celle qui existe plutôt que d'en
-        ouvrir une seconde.
-        """
-        for connu in self.depot.categories_stock():
-            if cle_texte(connu) == cle_texte(rayon):
-                return connu
-        return rayon
+    def _poser_curseur(self, ligne) -> None:
+        for rang in range(self.modele.rowCount()):
+            if self.modele.element(rang) is ligne:
+                self.tableau.selectRow(rang)
+                self.tableau.scrollTo(self.modele.index(rang, 0))
+                return
 
     # --- ajouter, modifier, supprimer -------------------------------------
 
@@ -180,7 +257,8 @@ class VueStock(VueListe):
         if dialogue.exec() != QDialog.DialogCode.Accepted:
             return
         deja_la = {l.article_id: l for l in self.depot.stock() if l.article_id}
-        ajoutees, connues, derniere = 0, 0, None
+        ajoutees, connues = 0, 0
+        apres, derniere = self.selection(), None
         for article in dialogue.articles():
             if article.id in deja_la:
                 # Deux lignes pour le même article, ce sont deux comptes à
@@ -188,9 +266,11 @@ class VueStock(VueListe):
                 connues += 1
                 derniere = deja_la[article.id]
                 continue
-            derniere = self.depot.enregistrer_ligne_stock(LigneStock(
-                article_id=article.id, designation=article.designation,
-                unite=article.unite))
+            apres = derniere = self.depot.ajouter_ligne_stock(
+                LigneStock(article_id=article.id,
+                           designation=article.designation,
+                           unite=article.unite),
+                apres=apres)
             ajoutees += 1
         if derniere is None:
             return
@@ -207,14 +287,26 @@ class VueStock(VueListe):
     def ligne_libre(self) -> None:
         """Une ligne pour ce qui n'est pas en bibliothèque."""
         self.tableau.setFocus()
-        ligne = self.depot.enregistrer_ligne_stock(LigneStock())
+        ligne = self.depot.ajouter_ligne_stock(LigneStock(),
+                                               apres=self.selection())
         self._signaler()
         self._editer(ligne, colonne=0)
+
+    def nouvelle_section(self) -> None:
+        """Un rayon de plus, au bout de la feuille.
+
+        À la fin, et non sous la ligne choisie : une section s'ouvre quand
+        la précédente est remplie, et ce qu'on y range vient après.
+        """
+        self.tableau.setFocus()
+        section = self.depot.ajouter_ligne_stock(LigneStock(type="section"))
+        self._signaler()
+        self._editer(section, colonne=0)
 
     def modifier(self) -> None:
         ligne = self.selection()
         if ligne is not None:
-            self._editer(ligne, colonne=1)
+            self._editer(ligne, colonne=0 if ligne.est_section else 1)
 
     def _editer(self, ligne, colonne: int) -> None:
         """Pose le curseur dans la case et ouvre l'éditeur."""
@@ -236,14 +328,14 @@ class VueStock(VueListe):
 
     def imprimer(self) -> None:
         lignes = self.depot.stock()
-        if not lignes:
+        if not [l for l in lignes if not l.est_section]:
             annoncer(self, "Le stock est vide : rien à imprimer")
             return
         dialogue = DialogueImpressionStock(self, lignes)
         if dialogue.exec() != QDialog.DialogCode.Accepted:
             return
         retenues = dialogue.lignes_retenues()
-        if not retenues:
+        if not [l for l in retenues if not l.est_section]:
             annoncer(self, "Aucune ligne retenue : rien à imprimer")
             return
 
@@ -290,9 +382,16 @@ class DialogueImpressionStock(QDialog):
 
         self.liste = QListWidget()
         for ligne in lignes:
-            element = QListWidgetItem(
-                f"{ligne.designation or '(sans nom)'}"
-                f"   —   {nombre(ligne.quantite, 2)} {ligne.unite}")
+            if ligne.est_section:
+                element = QListWidgetItem(
+                    (ligne.designation or "(section sans nom)").upper())
+                police = element.font()
+                police.setBold(True)
+                element.setFont(police)
+            else:
+                element = QListWidgetItem(
+                    f"{ligne.designation or '(sans nom)'}"
+                    f"   —   {nombre(ligne.quantite, 2)} {ligne.unite}")
             element.setFlags(element.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             element.setCheckState(Qt.CheckState.Checked)
             element.setData(Qt.ItemDataRole.UserRole, ligne)
@@ -340,8 +439,13 @@ class DialogueImpressionStock(QDialog):
                 element.setCheckState(etat)
 
     def _compter(self) -> None:
-        retenues = len(self.lignes_retenues())
-        self.compte.setText(f"{retenues} ligne(s) sur {self.liste.count()} "
+        # Les titres de section ne se comptent pas comme des lignes : ils
+        # n'ont rien à compter, ils disent seulement où l'on est.
+        retenues = len([l for l in self.lignes_retenues() if not l.est_section])
+        total = len([self.liste.item(r) for r in range(self.liste.count())
+                     if not self.liste.item(r).data(
+                         Qt.ItemDataRole.UserRole).est_section])
+        self.compte.setText(f"{retenues} ligne(s) sur {total} "
                             "seront imprimées")
 
     # --- ce qu'on en retient ----------------------------------------------

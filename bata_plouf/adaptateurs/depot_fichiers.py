@@ -508,32 +508,39 @@ class DepotFichiers:
 
     # --- stock -----------------------------------------------------------
 
-    def stock(self, recherche: str = "", categorie: str = "",
+    def stock(self, recherche: str = "",
               supprimes: bool = False) -> list[LigneStock]:
-        """Ce qu'on a noté en magasin, rangé par rayon puis par nom.
+        """La feuille du magasin, dans l'ordre où la main l'a rangée.
 
-        Les vis avec les vis, la maçonnerie avec la maçonnerie : c'est ainsi
-        qu'on parcourt un dépôt, étagère après étagère. Ce qui n'a pas de
-        rayon ferme la marche plutôt que de s'intercaler. Le tableau se trie
-        autrement d'un clic sur un en-tête.
+        Les sections et leurs lignes se suivent comme les étagères du
+        dépôt. Une recherche ne garde que les lignes trouvées, mais laisse
+        au-dessus de chacune la section dont elle relève : sans son
+        intitulé, on ne saurait plus dans quel rayon aller la chercher.
         """
-        valeurs = [l for l in self._stock.values() if l.supprime == supprimes]
-        if categorie:
-            valeurs = [l for l in valeurs if l.categorie == categorie]
-        if recherche:
-            valeurs = [l for l in valeurs if l.correspond(recherche)]
-        return sorted(valeurs, key=lambda l: (not l.categorie,
-                                              (l.categorie or "").lower(),
-                                              (l.designation or "").lower()))
+        valeurs = sorted((l for l in self._stock.values()
+                          if l.supprime == supprimes),
+                         key=lambda l: (l.rang, l.cree_le))
+        if not recherche:
+            return valeurs
 
-    def categories_stock(self) -> list[str]:
-        """Les rayons déjà employés, pour les proposer sans les imposer."""
-        # Le tri départage aussi les variantes de casse : sans cela, « Vis »
-        # et « vis » s'échangeaient d'un lancement à l'autre — l'ordre d'un
-        # ensemble n'est pas le même deux fois — et le rayon proposé avec.
-        return sorted({l.categorie for l in self._stock.values()
-                       if not l.supprime and l.categorie},
-                      key=lambda c: (c.lower(), c))
+        gardees, section, section_posee = [], None, False
+        rayon_entier = False
+        for ligne in valeurs:
+            if ligne.est_section:
+                section, section_posee = ligne, False
+                # Un rayon nommé comme la recherche sort en entier : on
+                # cherche « PVC » pour voir le PVC, pas une de ses lignes.
+                rayon_entier = ligne.correspond(recherche)
+                if rayon_entier:
+                    gardees.append(ligne)
+                    section_posee = True
+                continue
+            if rayon_entier or ligne.correspond(recherche):
+                if section is not None and not section_posee:
+                    gardees.append(section)
+                    section_posee = True
+                gardees.append(ligne)
+        return gardees
 
     def une_ligne_stock(self, id_: str) -> LigneStock | None:
         return self._stock.get(id_)
@@ -543,6 +550,56 @@ class DepotFichiers:
         self._stock[ligne.id] = ligne
         self._ecrire_stock()
         return ligne
+
+    def ajouter_ligne_stock(self, ligne: LigneStock,
+                            apres: LigneStock | None = None) -> LigneStock:
+        """Pose une ligne à la suite, jamais en tête.
+
+        Une ligne qui s'ajoute en haut oblige à la chercher des yeux et à
+        la redescendre : on écrit là où l'on en était. « apres » donne la
+        ligne sous laquelle se ranger — la fin de sa section pour un
+        article, la fin de la feuille sans rien.
+        """
+        rangees = self._stock_rangees()
+        place = len(rangees)
+        if apres is not None:
+            depart = next((i for i, l in enumerate(rangees)
+                           if l.id == apres.id), None)
+            if depart is not None:
+                # La fin de la section où tombe « apres », et non la place
+                # juste en dessous : on ajoute à la suite de ce qui est
+                # déjà rangé là, sans s'intercaler au milieu.
+                place = depart + 1
+                while place < len(rangees) and not rangees[place].est_section:
+                    place += 1
+        rangees.insert(place, ligne)
+        for numero, rangee in enumerate(rangees):
+            rangee.rang = numero
+        self._stock[ligne.id] = ligne
+        self._ecrire_stock()
+        return ligne
+
+    def ordonner_stock(self, ids: list[str]) -> None:
+        """Renumérote la feuille dans l'ordre donné.
+
+        Ce que la liste ne nomme pas — une ligne en corbeille — garde son
+        ordre relatif et ferme la marche.
+        """
+        rang = 0
+        for id_ in ids:
+            ligne = self._stock.get(id_)
+            if ligne is not None:
+                ligne.rang = rang
+                rang += 1
+        restantes = sorted((l for l in self._stock.values() if l.id not in ids),
+                           key=lambda l: (l.rang, l.cree_le))
+        for ligne in restantes:
+            ligne.rang = rang
+            rang += 1
+        self._ecrire_stock()
+
+    def _stock_rangees(self) -> list[LigneStock]:
+        return sorted(self._stock.values(), key=lambda l: (l.rang, l.cree_le))
 
     def supprimer_ligne_stock(self, id_: str, definitif: bool = False) -> None:
         ligne = self._stock.get(id_)

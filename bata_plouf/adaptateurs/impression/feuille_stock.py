@@ -5,8 +5,9 @@ serrées, rien qui ne serve au dépôt. On choisit avant d'imprimer ce qu'on
 veut voir — les lignes comme les colonnes — parce qu'une liste de trente
 articles dont on n'en cherche que six ne se lit pas.
 
-Les lignes arrivent rangées par rayon : la feuille porte un titre à chaque
-changement, et se parcourt comme on traverse le dépôt.
+Chaque section a son propre tableau, séparé du suivant par un blanc : on
+lit une étagère d'un coup d'œil sans la confondre avec la voisine, et
+l'on peut cocher sous le bon titre.
 """
 
 from datetime import date
@@ -51,49 +52,76 @@ def _alignement(cle: str) -> str:
         cle, "left")
 
 
-def html_stock(depot, lignes, colonnes) -> str:
-    """La feuille : l'en-tête, puis une ligne par article retenu."""
-    retenues = [c for c in COLONNES_STOCK if c[0] in colonnes] or COLONNES_STOCK[:1]
-    societe = depot.societe
+def _sections(lignes) -> list[tuple[str, list]]:
+    """Découpe la feuille en rayons : (titre, lignes), dans l'ordre.
 
+    Ce qui précède la première section n'a pas de titre : on ne lui en
+    invente pas, le tableau commence simplement sans.
+    """
+    blocs: list[tuple[str, list]] = []
+    courant: tuple[str, list] | None = None
+    for ligne in lignes:
+        if getattr(ligne, "est_section", False):
+            courant = (ligne.designation or "", [])
+            blocs.append(courant)
+            continue
+        if courant is None:
+            courant = ("", [])
+            blocs.append(courant)
+        courant[1].append(ligne)
+    return [bloc for bloc in blocs if bloc[1] or bloc[0]]
+
+
+def _tableau(depot, lignes, retenues) -> str:
     entetes = "".join(
         f"<th align='{_alignement(cle)}'{_largeur(cle)} "
         f"style='border-bottom:{FILET}; padding:3px 4px;'>{titre}</th>"
         for cle, titre, _, _ in retenues)
-
-    rangs = []
-    rayon_courant = None
-    for ligne in lignes:
-        rayon = (ligne.categorie or "").strip()
-        if rayon != rayon_courant:
-            # Un titre de rayon à chaque changement : la feuille se suit
-            # étagère par étagère, comme on traverse le dépôt.
-            rayon_courant = rayon
-            rangs.append(
-                f"<tr><td colspan='{len(retenues)}' "
-                f"style='padding:9px 4px 3px 4px; font-weight:bold; "
-                f"border-bottom:{FILET};'>"
-                f"{echapper(rayon.upper() or 'SANS CATÉGORIE')}</td></tr>")
-        cellules = "".join(
+    rangs = "".join(
+        "<tr>" + "".join(
             f"<td align='{_alignement(cle)}' "
             f"style='border-bottom:{FILET}; padding:4px;'>"
             f"{_valeur(depot, ligne, cle)}</td>"
-            for cle, _, _, _ in retenues)
-        rangs.append(f"<tr>{cellules}</tr>")
-    if not rangs:
-        rangs.append(f"<tr><td colspan='{len(retenues)}' style='padding:8px;'>"
-                     f"<i>Aucune ligne retenue.</i></td></tr>")
+            for cle, _, _, _ in retenues) + "</tr>"
+        for ligne in lignes)
+    return (f"<table width='100%' cellspacing='0' cellpadding='0' "
+            f"style='font-size:10pt;'>"
+            f"<thead><tr>{entetes}</tr></thead>{rangs}</table>")
+
+
+def html_stock(depot, lignes, colonnes) -> str:
+    """La feuille : l'en-tête, puis un tableau par section."""
+    retenues = [c for c in COLONNES_STOCK if c[0] in colonnes] or COLONNES_STOCK[:1]
+    societe = depot.societe
+    comptees = [l for l in lignes if not getattr(l, "est_section", False)]
+
+    blocs = []
+    for titre_section, contenu in _sections(lignes):
+        # Un blanc avant chaque titre, et non après : c'est ce qui
+        # rattache le titre au tableau qu'il annonce plutôt qu'à celui
+        # d'au-dessus, quand la feuille se lit vite.
+        if titre_section:
+            blocs.append(
+                f"<div style='font-size:11pt; font-weight:bold; "
+                f"margin-top:16px; margin-bottom:3px;'>"
+                f"{echapper(titre_section.upper())}</div>")
+        elif blocs:
+            blocs.append("<div style='margin-top:16px;'></div>")
+        if contenu:
+            blocs.append(_tableau(depot, contenu, retenues))
+        else:
+            blocs.append("<div style='font-size:9pt;'><i>Rien dans cette "
+                         "section.</i></div>")
+    if not blocs:
+        blocs.append("<div style='padding:8px;'><i>Aucune ligne retenue.</i></div>")
 
     return (
         "<html><body>"
         f"<div style='font-size:8pt;'>{echapper(societe.nom)}</div>"
         f"<div style='font-size:15pt; font-weight:bold;'>État du stock</div>"
         f"<div style='font-size:9pt; margin-top:4px;'>"
-        f"{len(lignes)} ligne(s) · imprimé le "
+        f"{len(comptees)} ligne(s) · imprimé le "
         f"{date_fr(date.today().isoformat())}</div>"
-        f"<table width='100%' cellspacing='0' cellpadding='0' "
-        f"style='font-size:10pt; margin-top:10px;'>"
-        f"<thead><tr>{entetes}</tr></thead>"
-        + "".join(rangs) +
-        "</table></body></html>"
+        + "".join(blocs) +
+        "</body></html>"
     )
