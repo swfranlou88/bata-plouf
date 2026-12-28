@@ -121,7 +121,7 @@ MODELES_PREDEFINIS: dict[str, dict] = {
         "colonne_remise": False, "numeroter_lignes": True,
     },
     "Terre cuite": {
-        "couleur": "#8a4b2a", "police": "Georgia", "taille_police": 10.0,
+        "couleur": "#8a4b2a", "police": "Palatino", "taille_police": 10.0,
         "colonne_remise": False, "numeroter_lignes": True,
     },
     "Compact": {
@@ -138,9 +138,11 @@ MODELES_PREDEFINIS: dict[str, dict] = {
 
 # Qt substitue automatiquement la police la plus proche quand elle manque
 # (Helvetica devient Arial sous Windows, une sans-serif sous Linux).
+# Georgia n'y figure pas : ses chiffres sont « elzéviriens » — le 6 monte,
+# le 9 descend —, et une colonne de prix y ondule au lieu de s'aligner.
 POLICES = [
     "Helvetica", "Arial", "Verdana", "Tahoma",
-    "Times New Roman", "Georgia", "Courier New",
+    "Times New Roman", "Palatino", "Courier New",
     "DejaVu Sans", "Liberation Sans",
 ]
 

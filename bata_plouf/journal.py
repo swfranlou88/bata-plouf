@@ -45,6 +45,13 @@ JOURNAL: tuple[Version, ...] = (
             "L'accueil s'ouvre sur les nouveautés. Les chiffres, les "
             "catégories et les raccourcis sont passés sur l'onglet "
             "« Tableau de bord », à côté.",
+            "L'en-tête du devis et de la facture respire : les métiers ne "
+            "touchent plus le trait, ni l'adresse qui le suit. Le courriel "
+            "de l'entreprise s'y imprime dès qu'il est renseigné dans les "
+            "Paramètres.",
+            "Les chiffres de l'en-tête se posent enfin sur la même ligne : "
+            "l'ancienne police faisait monter les 6 et descendre les 9, et "
+            "un numéro de téléphone y dansait.",
             "L'enveloppe d'un client porte le téléphone de l'entreprise "
             "sous son adresse.",
             "L'aperçu avant impression d'une enveloppe ne reste plus "

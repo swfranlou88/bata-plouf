@@ -37,7 +37,11 @@ TRAIT = (f"<table width='100%' cellspacing='0' cellpadding='0'><tr>"
 
 # L'en-tête des documents d'artisan est traditionnellement en romain : le
 # reste de la page suit la police choisie dans le modèle, l'en-tête non.
-SERIF = "Georgia, 'Times New Roman', serif"
+# Pas de Georgia : ses chiffres sont « elzéviriens », le 6 monte et le 9
+# descend sous la ligne. Dans un numéro de téléphone, ils dansent. Les
+# polices retenues ont toutes des chiffres posés sur la même ligne.
+SERIF = ("Palatino, 'Palatino Linotype', 'Book Antiqua', "
+         "'Times New Roman', Times, serif")
 
 
 def montant(valeur) -> str:
@@ -106,18 +110,24 @@ def entete(ctx: Contexte) -> str:
     # Les filets n'encadrent que la partie droite de l'en-tête : à gauche,
     # ils buteraient sur le logo.
     filet = TRAIT
+    # Les métiers touchaient le filet, et l'adresse le touchait par en
+    # dessous : trois lignes collées à un trait. On écarte des deux côtés
+    # — un creux de tableau, les marges CSS n'ayant pas cours ici.
     bandeau = (
         f"<table width='100%' cellspacing='0' cellpadding='0'><tr>"
         f"<td width='68%' align='center' valign='top' "
         f"style=\"font-family:{SERIF}; font-size:{g.taille_police + 3:.1f}pt; "
-        f"font-weight:bold; font-style:italic;\">{metiers}</td>"
+        f"font-weight:bold; font-style:italic; padding-bottom:8px;\">"
+        f"{metiers}</td>"
         f"<td width='32%' align='right' valign='top' "
         f"style=\"font-family:{SERIF}; font-size:{g.taille_police + 1:.1f}pt; "
-        f"font-weight:bold;\">{nom}</td></tr></table>"
+        f"font-weight:bold; padding-bottom:8px;\">{nom}</td></tr></table>"
         + filet
-        + f"<div align='center' style=\"font-family:{SERIF}; font-style:italic; "
-          f"font-size:{g.taille_police + 1:.1f}pt;\">"
-        + "<br>".join(coordonnees) + "</div>"
+        + f"<table width='100%' cellspacing='0' cellpadding='0'><tr>"
+          f"<td align='center' style=\"font-family:{SERIF}; "
+          f"font-style:italic; font-size:{g.taille_police + 1:.1f}pt; "
+          f"padding-top:7px; padding-bottom:7px;\">"
+        + "<br>".join(coordonnees) + "</td></tr></table>"
         + filet
     )
 
