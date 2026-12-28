@@ -7,16 +7,16 @@ regarde les fiches actives ou la corbeille.
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QDialog, QHeaderView, QLineEdit, QTableView,
-    QVBoxLayout, QWidget,
+    QAbstractItemView, QCheckBox, QDialog, QFrame, QHeaderView, QLineEdit,
+    QScrollArea, QTableView, QVBoxLayout, QWidget,
 )
 
 from ...domaine import TYPES_ARTICLE, euros, nombre
 from ..depot_fichiers import ErreurReference
 from .commun import (
     CENTRE, Colonne, DROITE, DelegueAmorce, ModeleListe, activer_le_tri,
-    alerter, amorce, annoncer, apercu_enveloppe, barre, bouton, cle_numero,
-    confirmer, discret,
+    ajuster_hauteur, alerter, amorce, annoncer, apercu_enveloppe, barre,
+    bouton, cle_numero, confirmer, discret,
     infobulles_si_tronque, liste_deroulante, titre,
 )
 from .dialogues import DialogueArticle, DialogueClient
@@ -38,6 +38,9 @@ class VueListe(QWidget):
     # n'importe où dans le texte. Le surlignage suit la même règle.
     recherche_par_debut = False
     libelle_modifier = "Modifier"
+    # Le tableau prend la hauteur de son contenu plutôt que celle de la
+    # fenêtre, et la page défile. Pour les listes courtes seulement.
+    hauteur_adaptative = False
 
     def __init__(self, depot, parent=None):
         super().__init__(parent)
@@ -85,8 +88,25 @@ class VueListe(QWidget):
         disposition.setSpacing(10)
         disposition.addWidget(titre(self.nom))
         disposition.addWidget(self._barre_outils())
-        disposition.addWidget(self.tableau, 1)
-        disposition.addWidget(self.compteur)
+        if self.hauteur_adaptative:
+            # Le tableau montre tout ce qu'il porte, et c'est la page qui
+            # défile. Réservé aux listes courtes : la bibliothèque compte
+            # trois mille articles, et son tableau ferait cent mètres.
+            dedans = QWidget()
+            colonne = QVBoxLayout(dedans)
+            colonne.setContentsMargins(0, 0, 0, 0)
+            colonne.setSpacing(10)
+            colonne.addWidget(self.tableau)
+            colonne.addWidget(self.compteur)
+            colonne.addStretch(1)
+            defilement = QScrollArea()
+            defilement.setWidgetResizable(True)
+            defilement.setFrameShape(QFrame.Shape.NoFrame)
+            defilement.setWidget(dedans)
+            disposition.addWidget(defilement, 1)
+        else:
+            disposition.addWidget(self.tableau, 1)
+            disposition.addWidget(self.compteur)
 
         self._basculer(False)
 
@@ -208,6 +228,8 @@ class VueListe(QWidget):
         self.modele.definir(elements)
         quoi = "dans la corbeille" if self.archives else "au total"
         self.compteur.setText(f"{len(elements)} {self.mot_element}(s) {quoi}")
+        if self.hauteur_adaptative:
+            ajuster_hauteur(self.tableau)
         for index, colonne in enumerate(self.modele.colonnes):
             if colonne.largeur:
                 self.tableau.setColumnWidth(index, colonne.largeur)

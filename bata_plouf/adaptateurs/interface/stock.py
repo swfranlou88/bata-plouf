@@ -21,15 +21,10 @@ from ...domaine import LigneStock, UNITES, nombre
 from ..impression import COLONNES_STOCK, html_stock
 from .commun import (
     CENTRE, Colonne, DROITE, ModeleListe, annoncer, barre, bouton, discret,
-    hauteur_de_lignes,
+    montrer_la_ligne,
 )
 from .devis import DelegueChoix, DelegueNombre, DialogueChoixArticle
 from .vues import VueListe
-
-# Ce qu'on veut avoir sous les yeux sans faire défiler, quelle que soit la
-# taille de la fenêtre.
-LIGNES_VISIBLES = 15
-
 
 class ModeleStock(ModeleListe):
     """Le tableau du magasin : des sections, et des lignes qui se déplacent."""
@@ -112,6 +107,9 @@ class VueStock(VueListe):
     indication_recherche = "Nom de l'article…"
     # La recherche ne mord que sur le nom : c'est la seule colonne en texte.
     colonnes_cherchees = (0,)
+    # Quinze lignes sous les yeux au moins, toutes si elles sont plus
+    # nombreuses : on lit un rayon d'un coup, et c'est la page qui défile.
+    hauteur_adaptative = True
 
     def __init__(self, depot, parent=None):
         super().__init__(depot, parent)
@@ -132,10 +130,6 @@ class VueStock(VueListe):
         entetes.setSortIndicatorShown(False)
         entetes.setToolTip("")
         self.modele.tri = None
-        # Quinze lignes sous les yeux, petite fenêtre ou grande : en voir
-        # trois obligeait à faire défiler pour lire la moitié d'un rayon.
-        self.tableau.setMinimumHeight(
-            hauteur_de_lignes(self.tableau, LIGNES_VISIBLES))
 
     def fabriquer_modele(self):
         return ModeleStock(self.colonnes())
@@ -243,7 +237,7 @@ class VueStock(VueListe):
         for rang in range(self.modele.rowCount()):
             if self.modele.element(rang) is ligne:
                 self.tableau.selectRow(rang)
-                self.tableau.scrollTo(self.modele.index(rang, 0))
+                montrer_la_ligne(self.tableau, self.modele.index(rang, 0))
                 return
 
     # --- ajouter, modifier, supprimer -------------------------------------
@@ -314,7 +308,7 @@ class VueStock(VueListe):
             if self.modele.element(rang) is ligne:
                 index = self.modele.index(rang, colonne)
                 self.tableau.setCurrentIndex(index)
-                self.tableau.scrollTo(index)
+                montrer_la_ligne(self.tableau, index)
                 self.tableau.edit(index)
                 return
 

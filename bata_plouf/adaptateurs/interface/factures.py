@@ -30,9 +30,9 @@ from ...domaine import (
 )
 from ..depot_fichiers import ErreurReference
 from .commun import (
-    CENTRE, Colonne, DROITE, alerter, annoncer, barre, bouton,
-    bouton_copier_adresse, decider_sortie, ecouter_changements,
-    marquer_modifications,
+    CENTRE, Colonne, DROITE, ajuster_hauteur, alerter, annoncer, barre,
+    bouton, bouton_copier_adresse, decider_sortie, ecouter_changements,
+    marquer_modifications, montrer_la_ligne, page_defilante,
     champ_date, champ_texte, cle_numero, confirmer, discret, poser_date,
     informer, etiquette_client, infobulles_si_tronque, liste_deroulante,
     rendre_cherchable, teinte_attente, teinte_defaire, titre, valeur_date,
@@ -422,16 +422,9 @@ class EditeurFacture(QWidget):
                    principal=True),
         )
 
-        disposition = QVBoxLayout(self)
-        disposition.setContentsMargins(16, 14, 16, 14)
-        disposition.setSpacing(10)
-        disposition.addWidget(titre("Facture"))
-        disposition.addWidget(self.avertissement)
-        disposition.addWidget(cadre)
-        disposition.addWidget(self.outils)
-        disposition.addWidget(self.tableau, 1)
-        disposition.addWidget(bas)
-        disposition.addWidget(actions)
+        page_defilante(self, [titre("Facture"), self.avertissement, cadre,
+                              self.outils, self.tableau, bas], pied=actions)
+        ajuster_hauteur(self.tableau)
 
     def _remplir_clients(self) -> None:
         self.client.blockSignals(True)
@@ -615,7 +608,7 @@ class EditeurFacture(QWidget):
                                    self.modele.index(dernier, COL_TOTAL))
         self.tableau.selectionModel().select(
             selection, QItemSelectionModel.SelectionFlag.ClearAndSelect)
-        self.tableau.scrollTo(index)
+        montrer_la_ligne(self.tableau, index)
 
     def appliquer_tva(self) -> None:
         """Met toutes les lignes chiffrées au taux choisi, sauf celles à 0 %."""
@@ -649,6 +642,9 @@ class EditeurFacture(QWidget):
 
     def _recalculer(self) -> None:
         self._collecter()
+        # Une ligne de plus, une ligne de moins : le tableau reprend la
+        # hauteur de ce qu'il porte.
+        ajuster_hauteur(self.tableau)
         t = self.facture.totaux()
         rangs = [("Total HT", euros(t.total_ht), True)]
         for l in t.tva:

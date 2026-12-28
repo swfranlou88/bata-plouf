@@ -13,9 +13,9 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QApplication, QCalendarWidget, QComboBox, QCompleter, QDateEdit,
     QDoubleSpinBox, QFormLayout, QGraphicsOpacityEffect, QGroupBox,
-    QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QSpinBox,
-    QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolTip, QVBoxLayout,
-    QWidget,
+    QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
+    QScrollArea, QSpinBox, QStyle, QStyledItemDelegate, QStyleOptionViewItem,
+    QToolTip, QVBoxLayout, QWidget,
 )
 
 from ...domaine import euros
@@ -179,19 +179,88 @@ class ModeleListe(QAbstractTableModel):
         self.tri = None
 
 
-def hauteur_de_lignes(tableau, lignes: int) -> int:
-    """La hauteur qu'il faut à un tableau pour montrer tant de lignes.
+# Ce qu'un tableau d'édition montre sans qu'on ait à faire défiler, même
+# dans une petite fenêtre.
+LIGNES_MINIMUM = 15
 
-    Un tableau qui prend la place qu'on lui laisse en montre trois sur un
-    petit écran et quinze sur un grand : on ne lit pas la même liste selon
-    la fenêtre. On lui donne donc une hauteur, et c'est l'ascenseur qui
-    s'occupe du reste.
-    """
-    par_ligne = tableau.verticalHeader().defaultSectionSize()
+
+def hauteur_de_lignes(tableau, lignes: int) -> int:
+    """La hauteur qu'il faut à un tableau pour montrer tant de lignes."""
+    par_ligne = max(tableau.verticalHeader().defaultSectionSize(),
+                    tableau.verticalHeader().minimumSectionSize())
     entete = tableau.horizontalHeader().sizeHint().height()
     # Deux pixels de cadre : sans eux, la dernière ligne est coupée en deux
     # et l'on croit qu'il en manque une.
     return entete + lignes * par_ligne + 2
+
+
+def ajuster_hauteur(tableau, minimum: int = LIGNES_MINIMUM) -> None:
+    """Le tableau prend la hauteur de ce qu'il contient, sans descendre
+    sous « minimum » lignes.
+
+    Un tableau qui se contente de la place qu'on lui laisse en montre
+    trois sur un petit écran et quinze sur un grand : on ne lit pas la
+    même liste selon la fenêtre. Il montre donc ses lignes — toutes, s'il
+    y en a cinquante — et c'est la page qui défile.
+    """
+    entete = tableau.horizontalHeader().sizeHint().height()
+    # La hauteur vraie des lignes, et non leur nombre : une désignation
+    # suivie de son détail occupe deux lignes de haut.
+    contenu = entete + tableau.verticalHeader().length() + 2
+    tableau.setFixedHeight(max(hauteur_de_lignes(tableau, minimum), contenu))
+
+
+def montrer_la_ligne(tableau, index) -> None:
+    """Amène une ligne sous les yeux, en faisant défiler la page.
+
+    Le tableau n'a plus d'ascenseur à lui : il montre toutes ses lignes et
+    c'est la page qui glisse. Lui demander de défiler ne ferait donc plus
+    rien, et la ligne qu'on vient d'ajouter resterait sous le bord de la
+    fenêtre — on croirait n'avoir rien ajouté.
+    """
+    tableau.scrollTo(index)
+    page = tableau.parentWidget()
+    while page is not None and not isinstance(page, QScrollArea):
+        page = page.parentWidget()
+    if page is None or page.widget() is None:
+        return
+    cadre = tableau.visualRect(index)
+    point = tableau.mapTo(page.widget(), cadre.center())
+    # Une ligne de marge : collée au bord, on ne voit pas qu'il y en a
+    # d'autres en dessous.
+    page.ensureVisible(point.x(), point.y(), 0, max(40, cadre.height() * 2))
+
+
+def page_defilante(parent, widgets, pied=None) -> None:
+    """Monte une page qui défile, sous une barre d'actions qui reste.
+
+    Dès qu'un tableau grandit avec son contenu, la page finit par dépasser
+    la fenêtre. Elle défile alors — mais pas les boutons : « Enregistrer »
+    doit rester sous la main, et non cinquante lignes plus bas.
+    """
+    dedans = QWidget()
+    colonne = QVBoxLayout(dedans)
+    colonne.setContentsMargins(16, 14, 16, 8)
+    colonne.setSpacing(10)
+    for widget in widgets:
+        colonne.addWidget(widget)
+    colonne.addStretch(1)
+
+    defilement = QScrollArea()
+    defilement.setWidgetResizable(True)
+    defilement.setFrameShape(QFrame.Shape.NoFrame)
+    defilement.setWidget(dedans)
+
+    disposition = QVBoxLayout(parent)
+    disposition.setContentsMargins(0, 0, 0, 0)
+    disposition.setSpacing(0)
+    disposition.addWidget(defilement, 1)
+    if pied is not None:
+        socle = QWidget()
+        ligne = QVBoxLayout(socle)
+        ligne.setContentsMargins(16, 6, 16, 12)
+        ligne.addWidget(pied)
+        disposition.addWidget(socle)
 
 
 def activer_le_tri(tableau, modele):

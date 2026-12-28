@@ -27,7 +27,8 @@ from .commun import (
     champ_date, champ_entier, champ_pourcent, champ_texte, cle_numero,
     poser_date,
     annoncer, confirmer, decider_sortie, discret, ecouter_changements,
-    etiquette_client, infobulles_si_tronque, marquer_modifications,
+    ajuster_hauteur, etiquette_client, infobulles_si_tronque,
+    marquer_modifications, montrer_la_ligne, page_defilante,
     teinte_modifiee,
     liste_deroulante, rendre_cherchable, titre, valeur_date,
 )
@@ -653,15 +654,9 @@ class EditeurDevis(QWidget):
                    principal=True),
         )
 
-        disposition = QVBoxLayout(self)
-        disposition.setContentsMargins(16, 14, 16, 14)
-        disposition.setSpacing(10)
-        disposition.addWidget(titre("Devis"))
-        disposition.addWidget(cadre)
-        disposition.addWidget(outils)
-        disposition.addWidget(self.tableau, 1)
-        disposition.addWidget(bas)
-        disposition.addWidget(actions)
+        page_defilante(self, [titre("Devis"), cadre, outils, self.tableau, bas],
+                       pied=actions)
+        ajuster_hauteur(self.tableau)
 
     def _remplir_clients(self) -> None:
         self.client.blockSignals(True)
@@ -712,7 +707,7 @@ class EditeurDevis(QWidget):
                                    self.modele.index(dernier, COL_TOTAL))
         self.tableau.selectionModel().select(
             selection, QItemSelectionModel.SelectionFlag.ClearAndSelect)
-        self.tableau.scrollTo(index)
+        montrer_la_ligne(self.tableau, index)
 
     def _ajouter(self, ligne: Ligne) -> None:
         rang = self.modele.inserer(ligne, self._position_insertion())
@@ -806,6 +801,9 @@ class EditeurDevis(QWidget):
         )
         self.totaux.setText(f"<table width='100%'>{corps}</table>")
         self.numero.setText(self.devis.numero or "attribué à l'enregistrement")
+        # Une ligne de plus, une ligne de moins, un détail qui apparaît : le
+        # tableau reprend la hauteur de ce qu'il porte.
+        ajuster_hauteur(self.tableau)
 
     # --- enregistrement --------------------------------------------------
 

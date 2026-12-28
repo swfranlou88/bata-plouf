@@ -38,8 +38,10 @@ JOURNAL: tuple[Version, ...] = (
             "avec elle tout ce qu'elle tient.",
             "La feuille du stock imprime un tableau par section, séparés "
             "par un blanc, chacun sous son titre.",
-            "Le tableau du stock montre quinze lignes, petite fenêtre ou "
-            "grande, et l'on fait défiler pour voir la suite.",
+            "Les tableaux du devis, de la facture et du stock montrent "
+            "quinze lignes quelle que soit la fenêtre — et toutes leurs "
+            "lignes s'il y en a cinquante. C'est la page qui défile ; les "
+            "boutons du bas, eux, restent sous la main.",
             "L'accueil s'ouvre sur les nouveautés. Les chiffres, les "
             "catégories et les raccourcis sont passés sur l'onglet "
             "« Tableau de bord », à côté.",
