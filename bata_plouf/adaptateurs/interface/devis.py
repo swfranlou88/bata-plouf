@@ -36,11 +36,6 @@ from .vues import VueListe
 
 COL_DESIGNATION, COL_QUANTITE, COL_UNITE, COL_PU, COL_TVA, COL_TOTAL = range(6)
 
-# Un titre de lot ou une ligne de commentaire n'a ni quantité, ni prix. Une
-# case laissée vide se lit comme une case oubliée : la barre oblique dit
-# qu'il n'y a rien à y mettre, comme sur les devis écrits à la main.
-BARRE = "/"
-
 
 # --- tableau des lignes ---------------------------------------------------
 
@@ -182,16 +177,6 @@ class ModeleLignes(QAbstractTableModel):
             return base | Qt.ItemFlag.ItemIsEditable
         return base
 
-    def _barree(self, ligne, colonne: int) -> bool:
-        """Les cases qu'une ligne non chiffrée laisse forcément vides.
-
-        Un titre de lot garde son sous-total : c'est la seule case qu'il
-        remplit.
-        """
-        if ligne.chiffree or colonne == COL_DESIGNATION:
-            return False
-        return not (colonne == COL_TOTAL and ligne.type == "section")
-
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
         ligne = self.ligne(index.row())
         if ligne is None:
@@ -204,13 +189,11 @@ class ModeleLignes(QAbstractTableModel):
                 if ligne.detail and not brut:
                     return f"{ligne.designation}\n{ligne.detail}"
                 return ligne.designation
-            if self._barree(ligne, colonne):
-                return None if brut else BARRE
             if colonne == COL_TOTAL:
                 if ligne.type == "section":
                     total = sous_totaux_sections(self.document).get(ligne.id, Decimal("0.00"))
                     return euros(total)
-                return euros(ligne.total_ht)
+                return euros(ligne.total_ht) if ligne.chiffree else ""
             if not ligne.chiffree:
                 return None
             if colonne == COL_QUANTITE:
@@ -223,10 +206,6 @@ class ModeleLignes(QAbstractTableModel):
                 return ligne.taux_tva if brut else taux_tva_txt(ligne.taux_tva)
 
         if role == Qt.ItemDataRole.TextAlignmentRole:
-            # La barre se met au milieu de sa case : à droite, collée au
-            # filet, on la prendrait pour un trait du tableau.
-            if self._barree(ligne, colonne):
-                return CENTRE
             if colonne in (COL_QUANTITE, COL_PU, COL_TOTAL):
                 return DROITE
             if colonne in (COL_UNITE, COL_TVA):
@@ -244,9 +223,7 @@ class ModeleLignes(QAbstractTableModel):
         if role == Qt.ItemDataRole.ForegroundRole:
             if ligne.id in self.modifiees:
                 return QBrush(QColor(teinte_modifiee()))
-            # La barre est une absence, pas une valeur : elle reste grise,
-            # même sur le titre d'un lot, qui lui est en gras et en noir.
-            if ligne.type == "texte" or self._barree(ligne, colonne):
+            if ligne.type == "texte":
                 return QBrush(QColor(128, 128, 128))
 
         return None

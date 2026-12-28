@@ -248,9 +248,14 @@ def tableau(ctx: Contexte) -> str:
 
     mentions = mentions_du_document(ctx)
     if mentions:
+        # Dans la colonne des libellés, et non en travers du tableau : une
+        # case qui enjambe les colonnes efface les filets qui les séparent,
+        # et le cadre paraît coupé en deux à cet endroit. La phrase revient
+        # à la ligne toute seule, à la largeur de la colonne.
         rangs.append(
-            f"<tr><td colspan='{dernier + 1}' style='padding:6px 5px; "
-            f"{_bordures(0, dernier)}'><i>{echapper(mentions)}</i></td></tr>")
+            f"<tr><td style='padding:6px 5px; {_bordures(0, dernier)}'>"
+            f"<i>{echapper(mentions)}</i></td>"
+            f"{_cellules_vides(cols, dernier, 1)}</tr>")
 
     rangs.append(_rang_final(ctx, cols, dernier))
     return (f"<table width='100%' cellspacing='0' cellpadding='0' "
