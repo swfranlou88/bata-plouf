@@ -1,15 +1,17 @@
-"""Écran d'accueil : les six catégories, et l'essentiel en un coup d'œil."""
+"""Écran d'accueil : les nouveautés d'abord, les chiffres à côté."""
 
+import html as _html
 from datetime import date
 
 from PySide6.QtCore import QDate, QLocale, Qt, Signal
 from PySide6.QtWidgets import (
     QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
-    QVBoxLayout, QWidget,
+    QTabWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
 from ...domaine import euros
-from .commun import barre, bouton, discret
+from ...journal import JOURNAL
+from .commun import barre, bouton, discret, suivre_le_theme
 
 # L'ordre voulu par l'utilisateur, et le seul endroit où il est décidé.
 RUBRIQUES_ACCUEIL = [
@@ -128,6 +130,46 @@ class Chiffre(QFrame):
         self.valeur.setText(texte)
 
 
+def html_journal(journal=JOURNAL) -> str:
+    """Le journal des versions, mis en page sans une seule couleur.
+
+    Pas de teinte écrite en dur : le texte suit alors le thème du Mac,
+    clair ou sombre, sans qu'on ait à le lui redire.
+    """
+    morceaux = []
+    for version in journal:
+        points = "".join(
+            f"<li style='margin-bottom:8px;'>{_html.escape(n)}</li>"
+            for n in version.nouveautes)
+        morceaux.append(
+            f"<h2 style='margin-bottom:0;'>Version {_html.escape(version.etiquette)}"
+            f"</h2><p style='margin-top:2px;'><i>{_html.escape(version.quand)}</i>"
+            f"</p><ul>{points}</ul>")
+    return "".join(morceaux) or "<p><i>Rien à signaler pour le moment.</i></p>"
+
+
+class VueJournal(QTextBrowser):
+    """Ce que la version apporte : le premier onglet de l'accueil."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setOpenExternalLinks(False)
+        # Transparent plutôt que blanc : le fond est celui de la fenêtre,
+        # comme sur l'autre onglet, et il suit le thème sans qu'on ait à
+        # lui écrire une couleur — une couleur fixe resterait claire la
+        # nuit venue.
+        self.setStyleSheet("QTextBrowser { background: transparent; }")
+        self._reposer()
+        # Le texte garde la couleur qu'il avait le jour où on l'a posé :
+        # au coucher du soleil, un Mac réglé sur « automatique » passe au
+        # sombre et le noir y disparaîtrait. On le repose donc.
+        suivre_le_theme(self, self._reposer)
+
+    def _reposer(self) -> None:
+        self.setHtml(html_journal())
+
+
 class VueAccueil(QWidget):
     ouvrir_rubrique = Signal(str)
     mise_a_jour_demandee = Signal()
@@ -243,16 +285,41 @@ class VueAccueil(QWidget):
         colonne.addStretch(1)
         grille.addWidget(raccourcis, apres // 3, apres % 3, 1, largeur)
 
+        # Les chiffres et les catégories, sur leur propre onglet.
+        tableau_de_bord = QWidget()
+        colonne_bord = QVBoxLayout(tableau_de_bord)
+        colonne_bord.setContentsMargins(0, 14, 0, 0)
+        colonne_bord.setSpacing(16)
+        colonne_bord.addWidget(self.avertissement)
+        colonne_bord.addWidget(bandeau)
+        colonne_bord.addLayout(grille)
+        colonne_bord.addStretch(1)
+
+        self.onglets = QTabWidget()
+        self.onglets.setDocumentMode(True)
+        self.onglets.addTab(VueJournal(), "Nouveautés")
+        self.onglets.addTab(tableau_de_bord, "Tableau de bord")
+
         disposition = QVBoxLayout(self)
         disposition.setContentsMargins(22, 18, 22, 18)
         disposition.setSpacing(16)
+        # L'en-tête, la fête et l'annonce de mise à jour restent au-dessus
+        # des onglets : une mise à jour disponible doit se voir sans avoir
+        # à chercher sous quel onglet elle se cache.
         disposition.addWidget(entete)
         disposition.addWidget(self.fete)
         disposition.addWidget(self.bandeau_maj)
-        disposition.addWidget(self.avertissement)
-        disposition.addWidget(bandeau)
-        disposition.addLayout(grille)
-        disposition.addStretch(1)
+        disposition.addWidget(self.onglets, 1)
+
+    def showEvent(self, evenement) -> None:
+        """On arrive toujours sur les nouveautés.
+
+        Les chiffres sont à un clic ; on y va quand on les veut. Mais
+        revenir à l'accueil, c'est d'abord retrouver ce qui a changé —
+        sinon on ne l'aurait jamais sous les yeux.
+        """
+        super().showEvent(evenement)
+        self.onglets.setCurrentIndex(0)
 
     def annoncer_mise_a_jour(self, etiquette: str) -> None:
         """Signale discrètement qu'une version plus récente existe."""
