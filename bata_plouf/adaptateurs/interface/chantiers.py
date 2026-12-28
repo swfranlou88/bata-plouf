@@ -21,8 +21,8 @@ from ..impression import html_feuille
 from ...domaine.facturation import avancement_facture
 from .commun import (
     CENTRE, Colonne, DROITE, ModeleListe, activer_le_tri, barre, bouton,
-    cle_numero, discret, infobulles_si_tronque, liste_deroulante,
-    teinte_discrete, titre,
+    cle_numero, dimensionner_apercu, discret, infobulles_si_tronque,
+    liste_deroulante, teinte_discrete, titre,
 )
 from .vues import VueListe
 
@@ -182,6 +182,7 @@ class FicheChantier(QWidget):
         imprimante.setPageMargins(QMarginsF(15, 12, 15, 12),
                                   QPageLayout.Unit.Millimeter)
         apercu = QPrintPreviewDialog(imprimante, self)
+        dimensionner_apercu(apercu)
         apercu.setWindowTitle(f"Feuille de chantier — {self.devis.numero}")
         apercu.resize(900, 1000)
         # Qt place lui-même le document dans les marges : pas de peinture à

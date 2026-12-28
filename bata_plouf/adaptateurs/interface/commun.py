@@ -8,14 +8,14 @@ from PySide6.QtCore import (
     Qt,
 )
 from PySide6.QtGui import (
-    QColor, QFont, QFontMetrics, QPalette, QTextCharFormat,
+    QColor, QFont, QFontMetrics, QGuiApplication, QPalette, QTextCharFormat,
 )
 from PySide6.QtWidgets import (
     QApplication, QCalendarWidget, QComboBox, QCompleter, QDateEdit,
     QDoubleSpinBox, QFormLayout, QGraphicsOpacityEffect, QGroupBox,
     QFrame, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton,
     QScrollArea, QSpinBox, QStyle, QStyledItemDelegate, QStyleOptionViewItem,
-    QToolTip, QVBoxLayout, QWidget,
+    QToolBar, QToolTip, QVBoxLayout, QWidget,
 )
 
 from ...domaine import euros
@@ -1106,6 +1106,29 @@ def marquer_modifications(ecarts, formulaires=(), groupes=()) -> None:
             if change else "")
 
 
+def dimensionner_apercu(dialogue, hauteur: int = 820) -> None:
+    """Ouvre un aperçu assez large pour que sa barre d'outils tienne entière.
+
+    Quand la fenêtre est trop étroite, Qt replie les derniers boutons de la
+    barre derrière un chevron « ≫ ». Et le dernier de la barre d'aperçu,
+    c'est « Imprimer » : le seul bouton pour lequel on avait ouvert la
+    fenêtre était le seul caché.
+
+    La largeur n'est pas un nombre choisi au jugé : on demande à la barre
+    ce qu'il lui faut. Les boutons changent de taille avec le thème et le
+    système, et une valeur en dur redeviendrait fausse ailleurs.
+    """
+    barre = dialogue.findChild(QToolBar)
+    besoin = barre.sizeHint().width() + 24 if barre else 1040
+    ecran = dialogue.screen() or QGuiApplication.primaryScreen()
+    disponible = ecran.availableGeometry()
+    dialogue.resize(min(besoin, disponible.width() - 40),
+                    min(hauteur, disponible.height() - 40))
+    cadre = dialogue.frameGeometry()
+    cadre.moveCenter(disponible.center())
+    dialogue.move(cadre.topLeft())
+
+
 def apercu_enveloppe(parent, depot, client) -> bool:
     """Ouvre l'aperçu de l'enveloppe d'un client ; faux s'il n'y a rien à écrire.
 
@@ -1127,7 +1150,7 @@ def apercu_enveloppe(parent, depot, client) -> bool:
     rendu.preparer(imprimante)
     apercu = QPrintPreviewDialog(imprimante, parent)
     apercu.setWindowTitle(f"Enveloppe — {client.libelle}")
-    apercu.resize(900, 620)
+    dimensionner_apercu(apercu, hauteur=620)
     apercu.paintRequested.connect(rendu.peindre)
     apercu.exec()
     return True

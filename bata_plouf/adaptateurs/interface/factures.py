@@ -32,7 +32,8 @@ from ..depot_fichiers import ErreurReference
 from .commun import (
     CENTRE, Colonne, DROITE, ajuster_hauteur, alerter, annoncer, barre,
     bouton, bouton_copier_adresse, decider_sortie, ecouter_changements,
-    marquer_modifications, montrer_la_ligne, page_defilante,
+    dimensionner_apercu, marquer_modifications, montrer_la_ligne,
+    page_defilante,
     champ_date, champ_texte, cle_numero, confirmer, discret, poser_date,
     informer, etiquette_client, infobulles_si_tronque, liste_deroulante,
     rendre_cherchable, teinte_attente, teinte_defaire, titre, valeur_date,
@@ -914,6 +915,7 @@ class EditeurFacture(QWidget):
             return
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
         dialogue = QPrintPreviewDialog(printer, self)
+        dimensionner_apercu(dialogue)
         dialogue.setWindowTitle(f"Aperçu — {rendu.intitule()}")
         dialogue.resize(900, 1000)
         dialogue.paintRequested.connect(rendu.peindre)

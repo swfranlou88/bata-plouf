@@ -28,7 +28,8 @@ from .commun import (
     poser_date,
     annoncer, confirmer, decider_sortie, discret, ecouter_changements,
     ajuster_hauteur, etiquette_client, infobulles_si_tronque,
-    marquer_modifications, montrer_la_ligne, page_defilante,
+    dimensionner_apercu, marquer_modifications, montrer_la_ligne,
+    page_defilante,
     teinte_modifiee,
     liste_deroulante, rendre_cherchable, titre, valeur_date,
 )
@@ -1001,6 +1002,7 @@ class EditeurDevis(QWidget):
             return
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
         dialogue = QPrintPreviewDialog(printer, self)
+        dimensionner_apercu(dialogue)
         dialogue.setWindowTitle(f"Aperçu — devis {self.devis.numero}")
         dialogue.resize(900, 1000)
         dialogue.paintRequested.connect(rendu.peindre)

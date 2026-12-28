@@ -20,8 +20,8 @@ from PySide6.QtWidgets import (
 from ...domaine import LigneStock, UNITES, nombre
 from ..impression import COLONNES_STOCK, html_stock
 from .commun import (
-    CENTRE, Colonne, DROITE, ModeleListe, annoncer, barre, bouton, discret,
-    montrer_la_ligne,
+    CENTRE, Colonne, DROITE, ModeleListe, annoncer, barre, bouton,
+    dimensionner_apercu, discret, montrer_la_ligne,
 )
 from .devis import DelegueChoix, DelegueNombre, DialogueChoixArticle
 from .vues import VueListe
@@ -342,6 +342,7 @@ class VueStock(VueListe):
         imprimante.setPageMargins(QMarginsF(15, 12, 15, 12),
                                   QPageLayout.Unit.Millimeter)
         apercu = QPrintPreviewDialog(imprimante, self)
+        dimensionner_apercu(apercu)
         apercu.setWindowTitle("État du stock")
         apercu.resize(900, 1000)
         apercu.paintRequested.connect(texte.print_)

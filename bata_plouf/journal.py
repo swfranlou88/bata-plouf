@@ -45,6 +45,9 @@ JOURNAL: tuple[Version, ...] = (
             "L'accueil s'ouvre sur les nouveautés. Les chiffres, les "
             "catégories et les raccourcis sont passés sur l'onglet "
             "« Tableau de bord », à côté.",
+            "La fenêtre d'aperçu avant impression s'ouvre assez large pour "
+            "montrer toute sa barre d'outils. Le bouton « Imprimer » est le "
+            "dernier de la barre : c'était le seul que le chevron cachait.",
             "Le récapitulatif du devis à l'écran s'en tient au total hors "
             "taxes, à la TVA et au total TTC : l'acompte et le solde, deux "
             "montants de plus sous le total, se lisaient de travers. Le "
