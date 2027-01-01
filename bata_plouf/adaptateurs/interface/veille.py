@@ -154,6 +154,12 @@ class EcranAdn(EcranVeille):
     cadence = 60
     # Secondes de lecture tranquille avant qu'un fragment ne se signale,
     # puis durée de l'alerte.
+    # Un tour d'hélice tous les seize crans, une paire de bases tous les
+    # trois : entre deux paires, on voit le ruban plutôt qu'une échelle.
+    PAS = 0.40
+    PAS_BARREAU = 3
+    # Rangées par seconde : le ruban glisse, il ne file pas.
+    VITESSE = 1.5
     AVANT_ALERTE = (6.0, 11.0)
     DUREE_ALERTE = 5.0
     # Le rouge ne s'allume ni ne s'éteint d'un coup : il monte et
@@ -176,9 +182,8 @@ class EcranAdn(EcranVeille):
     # --- l'état -----------------------------------------------------------
 
     def avancer(self) -> None:
-        # La séquence défile sous la tête de lecture, deux bases par
-        # seconde : sans cela l'hélice tournerait sur place.
-        self.depart = int(self.temps * 2)
+        # Ce que la marge affiche suit le même glissement que le ruban.
+        self.depart = int(self.temps * self.VITESSE)
         if self.alerte is None and self.temps >= self.alerte_a:
             hauteur = random.randint(2, 5)
             haut = max(1, self.rangees_vues - hauteur - 2)
@@ -232,48 +237,70 @@ class EcranAdn(EcranVeille):
         return ligne
 
     def _rangee(self, rangee: int, largeur: int) -> list[tuple]:
-        """Une tranche de l'hélice : deux brins, et la paire entre eux."""
-        phase = rangee * 0.46 - self.temps * 2.1
-        milieu = largeur / 2.0
-        gauche = milieu + milieu * 0.92 * sin(phase)
-        droite = milieu + milieu * 0.92 * sin(phase + pi)
-        devant = cos(phase) >= 0  # quel brin passe devant l'autre
+        """Une ligne du ruban : les deux brins, et parfois une paire.
 
-        base = self.bases[(self.depart + rangee) % len(self.bases)]
+        Les brins sont des traits continus — « \\ », « | », « / » selon
+        la pente —, et tous les trois crans seulement vient une paire de
+        bases reliée par ses pointillés. Ce qui donne l'air du ruban,
+        c'est le vide entre les paires, pas leur accumulation.
+        """
+        # Le ruban défile vers le bas ; ce sont les rangées de l'écran
+        # qui passent dessous, pas l'hélice qui se tortille sur place.
+        glissement = self.temps * self.VITESSE
+        rang_ruban = rangee + int(glissement)
+        phase = (rangee + glissement) * self.PAS
+
+        milieu = largeur / 2.0
+        ampleur = milieu * 0.94
+        gauche = milieu + ampleur * sin(phase)
+        droite = milieu - ampleur * sin(phase)
+        pente = cos(phase)          # la direction du brin gauche
+        devant = pente >= 0         # quel brin passe devant l'autre
+
+        barreau = rang_ruban % self.PAS_BARREAU == 0
+        base = self.bases[(rang_ruban // self.PAS_BARREAU) % len(self.bases)]
         k = self._ardeur(rangee)
 
         cases = [" "] * (largeur + 1)
         couleurs = [GRIS] * (largeur + 1)
-
-        # Les barreaux : les deux bases, et le lien entre elles. Un
-        # barreau sur deux seulement, et des points espacés : relier
-        # chaque rangée d'un trait plein refermait l'hélice en échelle,
-        # et l'on n'y voyait plus tourner le ruban.
         a, b = sorted((int(round(gauche)), int(round(droite))))
-        if rangee % 2 == 0:
-            for x in range(a + 1, b):
-                if (x - a) % 2 == 0:
-                    continue
+
+        if b - a <= 1:
+            # Les brins se croisent : une seule marque, sinon on écrirait
+            # deux caractères dans la même case.
+            cases[a] = "X"
+            couleurs[a] = self._teinte(BLEU_VIF, ROUGE, k)
+            return (self._fusionner(cases, couleurs) + [("   ", GRIS)]
+                    + self._marge(rangee, k))
+
+        if barreau:
+            # La paire : ses deux lettres, et le lien pointillé.
+            for x in range(a + 2, b - 1, 2):
                 cases[x] = "·"
                 couleurs[x] = self._teinte(BLEU_SOMBRE, ROUGE_SOMBRE, k)
-        if b - a > 2:
-            cases[a] = base
-            cases[b] = PAIRES[base]
+            cases[a], cases[b] = base, PAIRES[base]
             couleurs[a] = self._teinte(BLEU_VIF if devant else BLEU, ROUGE, k)
             couleurs[b] = self._teinte(BLEU if devant else BLEU_VIF, ROUGE, k)
         else:
-            # Les brins se croisent : inutile d'écrire deux lettres l'une
-            # sur l'autre, un signe suffit à dire le croisement — et rien
-            # autour, sinon le barreau dépasse du croisement.
-            for x in range(a, b + 1):
-                cases[x] = " "
-            cases[a] = "×"
-            couleurs[a] = self._teinte(BLEU_VIF, ROUGE, k)
+            # Entre deux paires, on ne voit que les brins : un trait dont
+            # l'inclinaison suit la courbe.
+            trait = self._trait(pente)
+            cases[a] = trait if gauche < droite else self._trait(-pente)
+            cases[b] = self._trait(-pente) if gauche < droite else trait
+            couleurs[a] = self._teinte(BLEU if devant else BLEU_SOMBRE, ROUGE, k)
+            couleurs[b] = self._teinte(BLEU_SOMBRE if devant else BLEU, ROUGE, k)
 
-        rangs = self._fusionner(cases, couleurs)
-        rangs.append(("   ", GRIS))
-        rangs.extend(self._marge(rangee, k))
-        return rangs
+        return (self._fusionner(cases, couleurs) + [("   ", GRIS)]
+                + self._marge(rangee, k))
+
+    @staticmethod
+    def _trait(pente: float) -> str:
+        """Le caractère qui suit la pente du brin à cet endroit."""
+        if pente > 0.45:
+            return "\\"
+        if pente < -0.45:
+            return "/"
+        return "|"
 
     @staticmethod
     def _teinte(froide: str, chaude: str, k: float) -> str:
