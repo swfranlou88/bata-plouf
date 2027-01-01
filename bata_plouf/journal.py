@@ -30,6 +30,13 @@ JOURNAL: tuple[Version, ...] = (
     Version(
         etiquette="0.4.1",
         nouveautes=(
+            "L'accueil s'ouvre sur les nouveautés au démarrage, comme "
+            "avant. Mais quand on y revient depuis un autre écran, c'est "
+            "un écran de veille qui s'affiche, tiré au sort — les "
+            "nouveautés et les chiffres restent à un clic.",
+            "Premier écran de veille : une double hélice d'ADN qui tourne, "
+            "et de loin en loin un fragment qui vire au rouge. Il n'y a "
+            "rien à y comprendre, c'est un décor.",
             "Le bouton « Imprimer » est turquoise, partout dans le "
             "logiciel : sur une barre de six boutons, on le trouve sans "
             "lire. L'aperçu avant impression, lui, reste ordinaire.",

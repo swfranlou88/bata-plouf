@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 from ...domaine import euros
 from ...journal import JOURNAL
 from .commun import barre, bouton, discret, suivre_le_theme
+from .veille import ecran_au_hasard
 
 # L'ordre voulu par l'utilisateur, et le seul endroit où il est décidé.
 RUBRIQUES_ACCUEIL = [
@@ -183,6 +184,9 @@ class VueAccueil(QWidget):
         super().__init__(parent)
         self.depot = depot
         self.cartes: dict[str, Carte] = {}
+        # Le tout premier affichage est celui du démarrage : c'est le
+        # seul qui ouvre sur les nouveautés.
+        self.premiere_venue = True
 
         self.societe = QLabel()
         police = self.societe.font()
@@ -295,10 +299,18 @@ class VueAccueil(QWidget):
         colonne_bord.addLayout(grille)
         colonne_bord.addStretch(1)
 
+        # L'onglet de veille ne porte rien : on y pose un écran tiré au
+        # sort à chaque retour sur l'accueil.
+        self.veille = QWidget()
+        self.boite_veille = QVBoxLayout(self.veille)
+        self.boite_veille.setContentsMargins(0, 14, 0, 0)
+        self.ecran_veille = None
+
         self.onglets = QTabWidget()
         self.onglets.setDocumentMode(True)
         self.onglets.addTab(VueJournal(), "Nouveautés")
         self.onglets.addTab(tableau_de_bord, "Tableau de bord")
+        self.onglets.addTab(self.veille, "Veille")
 
         disposition = QVBoxLayout(self)
         disposition.setContentsMargins(22, 18, 22, 18)
@@ -312,14 +324,34 @@ class VueAccueil(QWidget):
         disposition.addWidget(self.onglets, 1)
 
     def showEvent(self, evenement) -> None:
-        """On arrive toujours sur les nouveautés.
+        """Les nouveautés au démarrage, un écran de veille ensuite.
 
-        Les chiffres sont à un clic ; on y va quand on les veut. Mais
-        revenir à l'accueil, c'est d'abord retrouver ce qui a changé —
-        sinon on ne l'aurait jamais sous les yeux.
+        Au premier affichage, c'est la liste de ce qui a changé : sans
+        cela on ne la verrait jamais. Mais on revient à l'accueil vingt
+        fois par jour, et relire vingt fois la même liste ne sert à
+        rien : les fois suivantes, un décor tiré au sort. Les nouveautés
+        et les chiffres restent à un clic.
         """
         super().showEvent(evenement)
-        self.onglets.setCurrentIndex(0)
+        if self.premiere_venue:
+            self.premiere_venue = False
+            self.onglets.setCurrentIndex(0)
+            return
+        self.tirer_une_veille()
+        self.onglets.setCurrentWidget(self.veille)
+
+    def tirer_une_veille(self) -> None:
+        """Remplace le décor par un autre, pris au hasard."""
+        ancien = self.ecran_veille
+        nouveau = ecran_au_hasard(sauf=type(ancien) if ancien else None)
+        if nouveau is None:
+            return
+        if ancien is not None:
+            self.boite_veille.removeWidget(ancien)
+            ancien.setParent(None)
+            ancien.deleteLater()
+        self.ecran_veille = nouveau
+        self.boite_veille.addWidget(nouveau)
 
     def annoncer_mise_a_jour(self, etiquette: str) -> None:
         """Signale discrètement qu'une version plus récente existe."""
