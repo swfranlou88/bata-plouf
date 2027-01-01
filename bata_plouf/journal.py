@@ -28,6 +28,17 @@ class Version:
 # rien à personne.
 JOURNAL: tuple[Version, ...] = (
     Version(
+        etiquette="0.4.2",
+        date="1er janvier 2027",
+        nouveautes=(
+            "Les devis et les factures reprennent les marges de "
+            "l'ancien logiciel : le cadre du tableau fait de nouveau "
+            "186 millimètres de large, et l'en-tête remonte vers le "
+            "haut de la feuille. Posées côte à côte, les deux factures "
+            "se ressemblent enfin.",
+        ),
+    ),
+    Version(
         etiquette="0.4.1",
         date="1er janvier 2027",
         nouveautes=(
