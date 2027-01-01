@@ -155,7 +155,10 @@ class EcranAdn(EcranVeille):
     # Secondes de lecture tranquille avant qu'un fragment ne se signale,
     # puis durée de l'alerte.
     AVANT_ALERTE = (6.0, 11.0)
-    DUREE_ALERTE = 4.5
+    DUREE_ALERTE = 5.0
+    # Le rouge ne s'allume ni ne s'éteint d'un coup : il monte et
+    # redescend en une seconde. Un basculement sec faisait sursauter.
+    FONDU = 1.0
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -163,6 +166,10 @@ class EcranAdn(EcranVeille):
         self.depart = 0
         self.alerte_a = random.uniform(*self.AVANT_ALERTE)
         self.alerte = None
+        # Ce que la dernière image a réellement affiché : c'est là-dedans
+        # qu'on choisit le fragment fautif, sinon il tomberait toujours
+        # dans le haut de l'écran.
+        self.rangees_vues = 14
         self.echantillon = (f"{random.choice('ABCDEFGH')}-"
                             f"{random.randint(100, 999)}")
 
@@ -173,18 +180,24 @@ class EcranAdn(EcranVeille):
         # seconde : sans cela l'hélice tournerait sur place.
         self.depart = int(self.temps * 2)
         if self.alerte is None and self.temps >= self.alerte_a:
-            # Le fragment fautif est choisi dans ce qui est à l'écran.
-            self.alerte = (random.randint(3, 9), random.randint(3, 5))
+            hauteur = random.randint(2, 5)
+            haut = max(1, self.rangees_vues - hauteur - 2)
+            self.alerte = (random.randint(1, haut), hauteur)
         elif self.alerte is not None and \
                 self.temps >= self.alerte_a + self.DUREE_ALERTE:
             self.alerte = None
             self.alerte_a = self.temps + random.uniform(*self.AVANT_ALERTE)
 
-    def _contaminee(self, rangee: int) -> bool:
+    def _ardeur(self, rangee: int) -> float:
+        """De 0 à 1 : à quel point cette rangée est rouge, en ce moment."""
         if self.alerte is None:
-            return False
+            return 0.0
         debut, hauteur = self.alerte
-        return debut <= rangee < debut + hauteur
+        if not debut <= rangee < debut + hauteur:
+            return 0.0
+        depuis = self.temps - self.alerte_a
+        reste = self.DUREE_ALERTE - depuis
+        return max(0.0, min(1.0, depuis / self.FONDU, reste / self.FONDU))
 
     # --- l'image ----------------------------------------------------------
 
@@ -194,6 +207,9 @@ class EcranAdn(EcranVeille):
         largeur_helice = min(40, max(14, colonnes - 40))
         # L'hélice respire un peu au lieu de se coller au bord gauche.
         marge = " " * max(2, (colonnes - largeur_helice - 34) // 3)
+        # C'est dans cette hauteur-là que le prochain fragment fautif
+        # sera tiré : l'écran n'a pas toujours la même taille.
+        self.rangees_vues = hauteur_helice
         for rangee in range(hauteur_helice):
             image.append([(marge, GRIS)]
                          + self._rangee(rangee, largeur_helice))
@@ -205,11 +221,14 @@ class EcranAdn(EcranVeille):
         lu = int((self.temps * 7.3) % 100)
         titre = f"  SÉQUENÇAGE — ÉCHANTILLON {self.echantillon}"
         jauge = "█" * (lu // 5) + "░" * (20 - lu // 5)
-        etat = ("ANOMALIE" if self.alerte else "LECTURE")
-        ligne = [(titre.ljust(max(0, colonnes - 36)), BLEU)]
+        k = self._ardeur(self.alerte[0]) if self.alerte else 0.0
+        # 37 : ce que prennent la jauge, le pourcentage et l'état, à
+        # droite. L'en-tête doit tenir dans la largeur comme le reste.
+        ligne = [(titre.ljust(max(0, colonnes - 37)), BLEU)]
         ligne.append((f"[{jauge}] ", BLEU_SOMBRE))
         ligne.append((f"{lu:3d}%  ", BLANC))
-        ligne.append((etat, ROUGE if self.alerte else BLEU_VIF))
+        ligne.append(("ANOMALIE" if k > 0.45 else "LECTURE ",
+                      self._teinte(BLEU_VIF, ROUGE, k)))
         return ligne
 
     def _rangee(self, rangee: int, largeur: int) -> list[tuple]:
@@ -221,21 +240,27 @@ class EcranAdn(EcranVeille):
         devant = cos(phase) >= 0  # quel brin passe devant l'autre
 
         base = self.bases[(self.depart + rangee) % len(self.bases)]
-        rouge = self._contaminee(rangee)
+        k = self._ardeur(rangee)
 
         cases = [" "] * (largeur + 1)
         couleurs = [GRIS] * (largeur + 1)
 
-        # Les barreaux : les deux bases, et le lien entre elles.
+        # Les barreaux : les deux bases, et le lien entre elles. Un
+        # barreau sur deux seulement, et des points espacés : relier
+        # chaque rangée d'un trait plein refermait l'hélice en échelle,
+        # et l'on n'y voyait plus tourner le ruban.
         a, b = sorted((int(round(gauche)), int(round(droite))))
-        for x in range(a + 1, b):
-            cases[x] = "·" if abs(b - a) > largeur * 0.55 else "-"
-            couleurs[x] = ROUGE_SOMBRE if rouge else BLEU_SOMBRE
+        if rangee % 2 == 0:
+            for x in range(a + 1, b):
+                if (x - a) % 2 == 0:
+                    continue
+                cases[x] = "·"
+                couleurs[x] = self._teinte(BLEU_SOMBRE, ROUGE_SOMBRE, k)
         if b - a > 2:
             cases[a] = base
             cases[b] = PAIRES[base]
-            couleurs[a] = ROUGE if rouge else (BLEU_VIF if devant else BLEU)
-            couleurs[b] = ROUGE if rouge else (BLEU if devant else BLEU_VIF)
+            couleurs[a] = self._teinte(BLEU_VIF if devant else BLEU, ROUGE, k)
+            couleurs[b] = self._teinte(BLEU if devant else BLEU_VIF, ROUGE, k)
         else:
             # Les brins se croisent : inutile d'écrire deux lettres l'une
             # sur l'autre, un signe suffit à dire le croisement — et rien
@@ -243,25 +268,44 @@ class EcranAdn(EcranVeille):
             for x in range(a, b + 1):
                 cases[x] = " "
             cases[a] = "×"
-            couleurs[a] = ROUGE if rouge else BLEU_VIF
+            couleurs[a] = self._teinte(BLEU_VIF, ROUGE, k)
 
         rangs = self._fusionner(cases, couleurs)
         rangs.append(("   ", GRIS))
-        rangs.extend(self._marge(rangee, rouge))
+        rangs.extend(self._marge(rangee, k))
         return rangs
 
-    def _marge(self, rangee: int, rouge: bool) -> list[tuple]:
+    @staticmethod
+    def _teinte(froide: str, chaude: str, k: float) -> str:
+        """Le mélange des deux couleurs, k valant 0 pour la première."""
+        if k <= 0.0:
+            return froide
+        if k >= 1.0:
+            return chaude
+        a, b = QColor(froide), QColor(chaude)
+        return QColor(
+            round(a.red() + (b.red() - a.red()) * k),
+            round(a.green() + (b.green() - a.green()) * k),
+            round(a.blue() + (b.blue() - a.blue()) * k)).name()
+
+    def _marge(self, rangee: int, k: float) -> list[tuple]:
         """Ce que la machine écrit à droite de l'hélice."""
-        if rouge:
+        if k > 0.0:
             debut, hauteur = self.alerte
+            vif = self._teinte(BLEU_SOMBRE, ROUGE, k)
+            pale = self._teinte(BLEU_SOMBRE, ROUGE_SOMBRE, k)
+            # Le texte n'apparaît qu'une fois le rouge installé : des
+            # mots qui s'allument à moitié se lisent mal.
+            if k < 0.45:
+                return [("◄──", vif)] if rangee == debut else []
             if rangee == debut:
-                return [("◄── FRAGMENT CONTAMINÉ", ROUGE)]
+                return [("◄── FRAGMENT CONTAMINÉ", vif)]
             if rangee == debut + 1:
                 position = 12_000 + debut * 317 + int(self.temps) % 7
-                return [(f"    paire {position:,}".replace(",", " "), ROUGE_SOMBRE)]
+                return [(f"    paire {position:,}".replace(",", " "), pale)]
             if rangee == debut + 2:
-                return [("    mise en quarantaine", ROUGE_SOMBRE)]
-            return [("│", ROUGE_SOMBRE)]
+                return [("    mise en quarantaine", pale)]
+            return [("│", pale)]
         if rangee % 4 == 0:
             indice = (self.depart + rangee) * 37 % 9000 + 1000
             return [(f"  {indice:5d}  ", GRIS),
@@ -271,12 +315,17 @@ class EcranAdn(EcranVeille):
 
     def _pied(self, colonnes: int) -> list[tuple]:
         points = int(self.temps * 2) % 4
-        if self.alerte:
-            return [("  ⚠ ", ROUGE),
+        k = self._ardeur(self.alerte[0]) if self.alerte else 0.0
+        if k > 0.45:
+            # Le clignotement ne commence qu'une fois l'alerte installée,
+            # et s'éteint avec elle.
+            fort = ROUGE if int(self.temps * 2) % 2 else ROUGE_SOMBRE
+            return [("  ⚠ ", self._teinte(BLEU_SOMBRE, ROUGE, k)),
                     ("CONTAMINATION DÉTECTÉE — SÉQUENCE ISOLÉE" + "." * points,
-                     ROUGE if int(self.temps * 2) % 2 else ROUGE_SOMBRE)]
+                     self._teinte(BLEU_SOMBRE, fort, k))]
         return [("  ", GRIS),
-                (f"lecture en cours{'.' * points}".ljust(30), BLEU_SOMBRE)]
+                (f"lecture en cours{'.' * points}".ljust(30),
+                 self._teinte(BLEU_SOMBRE, ROUGE_SOMBRE, k))]
 
     @staticmethod
     def _fusionner(cases, couleurs) -> list[tuple]:
