@@ -181,13 +181,21 @@ class EcranAdn(EcranVeille):
 
     # --- l'état -----------------------------------------------------------
 
+    def glissement(self) -> int:
+        """De combien de crans le ruban a monté depuis le début."""
+        return int(self.temps * self.VITESSE)
+
     def avancer(self) -> None:
-        # Ce que la marge affiche suit le même glissement que le ruban.
-        self.depart = int(self.temps * self.VITESSE)
+        self.depart = self.glissement()
         if self.alerte is None and self.temps >= self.alerte_a:
             hauteur = random.randint(2, 5)
-            haut = max(1, self.rangees_vues - hauteur - 2)
-            self.alerte = (random.randint(1, haut), hauteur)
+            # Le fragment se marque dans le bas de l'écran : il montera
+            # avec le ruban pendant toute l'alerte, sous les yeux.
+            bas = max(1, self.rangees_vues - hauteur - 1)
+            ecran = random.randint(max(1, bas - 3), bas)
+            # On le retient par sa place dans le ruban, et non par sa
+            # rangée d'écran : marqué une fois, il suit son brin.
+            self.alerte = (ecran + self.depart, hauteur)
         elif self.alerte is not None and \
                 self.temps >= self.alerte_a + self.DUREE_ALERTE:
             self.alerte = None
@@ -198,7 +206,15 @@ class EcranAdn(EcranVeille):
         if self.alerte is None:
             return 0.0
         debut, hauteur = self.alerte
-        if not debut <= rangee < debut + hauteur:
+        if not debut <= rangee + self.glissement() < debut + hauteur:
+            return 0.0
+        depuis = self.temps - self.alerte_a
+        reste = self.DUREE_ALERTE - depuis
+        return max(0.0, min(1.0, depuis / self.FONDU, reste / self.FONDU))
+
+    def _intensite(self) -> float:
+        """L'ardeur de l'alerte en cours, où qu'elle soit sur l'écran."""
+        if self.alerte is None:
             return 0.0
         depuis = self.temps - self.alerte_a
         reste = self.DUREE_ALERTE - depuis
@@ -244,11 +260,12 @@ class EcranAdn(EcranVeille):
         bases reliée par ses pointillés. Ce qui donne l'air du ruban,
         c'est le vide entre les paires, pas leur accumulation.
         """
-        # Le ruban défile vers le bas ; ce sont les rangées de l'écran
-        # qui passent dessous, pas l'hélice qui se tortille sur place.
-        glissement = self.temps * self.VITESSE
-        rang_ruban = rangee + int(glissement)
-        phase = (rangee + glissement) * self.PAS
+        # L'hélice est dessinée une fois pour toutes : sa forme ne
+        # dépend que de la rangée d'écran, jamais du temps. Ce qui monte,
+        # c'est la séquence — les paires de bases et ce qu'on en dit.
+        # Faire tourner la forme en plus donnait le mal de mer.
+        rang_ruban = rangee + self.glissement()
+        phase = rangee * self.PAS
 
         milieu = largeur / 2.0
         ampleur = milieu * 0.94
@@ -320,19 +337,21 @@ class EcranAdn(EcranVeille):
     def _marge(self, rangee: int, k: float) -> list[tuple]:
         """Ce que la machine écrit à droite de l'hélice."""
         if k > 0.0:
-            debut, hauteur = self.alerte
+            debut, _hauteur = self.alerte
+            # La légende est accrochée au fragment : elle monte avec lui.
+            rang = rangee + self.glissement() - debut
             vif = self._teinte(BLEU_SOMBRE, ROUGE, k)
             pale = self._teinte(BLEU_SOMBRE, ROUGE_SOMBRE, k)
             # Le texte n'apparaît qu'une fois le rouge installé : des
             # mots qui s'allument à moitié se lisent mal.
             if k < 0.45:
-                return [("◄──", vif)] if rangee == debut else []
-            if rangee == debut:
+                return [("◄──", vif)] if rang == 0 else []
+            if rang == 0:
                 return [("◄── FRAGMENT CONTAMINÉ", vif)]
-            if rangee == debut + 1:
-                position = 12_000 + debut * 317 + int(self.temps) % 7
+            if rang == 1:
+                position = 12_000 + debut * 317
                 return [(f"    paire {position:,}".replace(",", " "), pale)]
-            if rangee == debut + 2:
+            if rang == 2:
                 return [("    mise en quarantaine", pale)]
             return [("│", pale)]
         if rangee % 4 == 0:
@@ -344,7 +363,7 @@ class EcranAdn(EcranVeille):
 
     def _pied(self, colonnes: int) -> list[tuple]:
         points = int(self.temps * 2) % 4
-        k = self._ardeur(self.alerte[0]) if self.alerte else 0.0
+        k = self._intensite()
         if k > 0.45:
             # Le clignotement ne commence qu'une fois l'alerte installée,
             # et s'éteint avec elle.
