@@ -215,7 +215,7 @@ class VueStock(VueListe):
         return [bouton("+ Section", self.nouvelle_section),
                 bouton("+ Ligne libre", self.ligne_libre),
                 bouton("+ Texte libre", self.texte_libre),
-                bouton("Imprimer…", self.imprimer)]
+                bouton("Imprimer…", self.imprimer, impression=True)]
 
     # --- ce qui se tape dans le tableau -----------------------------------
 

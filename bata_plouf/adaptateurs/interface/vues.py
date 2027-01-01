@@ -249,7 +249,8 @@ class VueClients(VueListe):
     indication_recherche = "Nom, ville, téléphone, courriel…"
 
     def actions(self):
-        return [bouton("Imprimer l'enveloppe…", self.imprimer_enveloppe)]
+        return [bouton("Imprimer l'enveloppe…", self.imprimer_enveloppe,
+                       impression=True)]
 
     def imprimer_enveloppe(self) -> None:
         """L'adresse du client sur une enveloppe, prête à partir.

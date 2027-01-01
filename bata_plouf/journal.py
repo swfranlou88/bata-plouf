@@ -30,6 +30,15 @@ JOURNAL: tuple[Version, ...] = (
     Version(
         etiquette="0.4.1",
         nouveautes=(
+            "Le bouton « Imprimer » est turquoise, partout dans le "
+            "logiciel : sur une barre de six boutons, on le trouve sans "
+            "lire. L'aperçu avant impression, lui, reste ordinaire.",
+            "Sur le devis et la facture, les intitulés de colonnes — "
+            "LIBELLE, QTE, P.U., TOTAL — se détachent sur un jaune pâle, "
+            "et le nom de l'entreprise s'imprime en bordeaux.",
+            "L'adresse du chantier passe à la ligne devant le code "
+            "postal, comme sur une enveloppe, au lieu de s'étirer sur "
+            "une seule ligne.",
             "Le stock accepte des lignes de simple texte : « reste deux "
             "palettes dehors », « commander chez Point P ». Ni quantité ni "
             "unité, juste une note posée entre deux articles, qui se lit "

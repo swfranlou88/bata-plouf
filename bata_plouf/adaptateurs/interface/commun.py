@@ -725,6 +725,9 @@ def teinte_modifiee(palette=None) -> str:
 # défait. Deux nuances chacun : sur fond sombre il faut les éclaircir.
 TEINTE_ATTENTE_SOMBRE, TEINTE_ATTENTE_CLAIRE = "#4caf7d", "#1e7a4c"
 TEINTE_DEFAIRE_SOMBRE, TEINTE_DEFAIRE_CLAIRE = "#e8705f", "#b3382a"
+# Le turquoise de ce qui part sur le papier. Rien d'autre ne le porte :
+# c'est ce qui permet de trouver « Imprimer » sans lire les boutons.
+TEINTE_IMPRESSION_SOMBRE, TEINTE_IMPRESSION_CLAIRE = "#3fd0d8", "#00737f"
 
 
 def _sombre(palette=None) -> bool:
@@ -750,6 +753,12 @@ def teinte_defaire(palette=None) -> str:
     """Le rouge d'un bouton qui annule plutôt qu'il n'avance."""
     return (TEINTE_DEFAIRE_SOMBRE if _sombre(palette)
             else TEINTE_DEFAIRE_CLAIRE)
+
+
+def teinte_impression(palette=None) -> str:
+    """Le turquoise d'un bouton qui envoie à l'imprimante."""
+    return (TEINTE_IMPRESSION_SOMBRE if _sombre(palette)
+            else TEINTE_IMPRESSION_CLAIRE)
 
 
 def suivre_le_theme(widget, methode) -> None:
@@ -833,14 +842,16 @@ def colonne(*widgets, marges=(0, 0, 0, 0), espacement=8) -> QWidget:
     return boite
 
 
-class BoutonRouge(QPushButton):
-    """Le bouton d'un geste qui détruit : il se signale par sa couleur.
+class BoutonTeinte(QPushButton):
+    """Un bouton dont la couleur dit ce qu'il fait, dans les deux thèmes.
 
-    Rouge pour tout ce qui supprime, et rien d'autre : si l'archivage, la
-    copie et la mise à la corbeille se ressemblent tous, le clic de trop se
-    fait un jour. La teinte se recalcule au changement de thème, comme pour
-    les textes discrets.
+    La teinte se recalcule au changement de thème, comme pour les textes
+    discrets : un turquoise lisible sur fond clair disparaît sur fond
+    sombre, et réciproquement.
     """
+
+    def couleur(self) -> str:
+        raise NotImplementedError
 
     def __init__(self, texte: str = "", parent=None):
         super().__init__(texte, parent)
@@ -860,16 +871,57 @@ class BoutonRouge(QPushButton):
     def _teinter(self) -> None:
         # Même précaution que pour « Discret » : poser la feuille de style
         # change la palette, qui rappellerait changeEvent sans fin.
-        voulue = teinte_defaire()
+        voulue = self.couleur()
         if voulue == self._teinte:
             return
         self._teinte = voulue
         self.setStyleSheet(f"color: {voulue}; font-weight: bold;")
 
 
+class BoutonRouge(BoutonTeinte):
+    """Le bouton d'un geste qui détruit : il se signale par sa couleur.
+
+    Rouge pour tout ce qui supprime, et rien d'autre : si l'archivage, la
+    copie et la mise à la corbeille se ressemblent tous, le clic de trop se
+    fait un jour.
+    """
+
+    def couleur(self) -> str:
+        return teinte_defaire()
+
+
+class BoutonImpression(BoutonTeinte):
+    """Le bouton qui envoie sur le papier.
+
+    Turquoise, et lui seul : sur une barre de six boutons, on cherche
+    « Imprimer » des yeux à chaque document. La couleur le donne sans
+    qu'on ait à lire. L'aperçu, qui ne consomme pas d'encre, reste un
+    bouton ordinaire.
+    """
+
+    def couleur(self) -> str:
+        return teinte_impression()
+
+
+def teinter_impression(bouton) -> None:
+    """Donne la couleur de l'impression à un bouton déjà construit.
+
+    Pour ceux qu'une boîte de dialogue fabrique elle-même, hors de
+    « bouton() ». La teinte est posée une fois pour toutes : la boîte est
+    modale et ne vit que le temps d'une fiche, donc elle naît et meurt
+    dans le thème du moment.
+    """
+    bouton.setStyleSheet(f"color: {teinte_impression()}; font-weight: bold;")
+
+
 def bouton(texte: str, action=None, principal: bool = False,
-           danger: bool = False) -> QPushButton:
-    b = BoutonRouge(texte) if danger else QPushButton(texte)
+           danger: bool = False, impression: bool = False) -> QPushButton:
+    if danger:
+        b = BoutonRouge(texte)
+    elif impression:
+        b = BoutonImpression(texte)
+    else:
+        b = QPushButton(texte)
     if action:
         b.clicked.connect(action)
     if principal:

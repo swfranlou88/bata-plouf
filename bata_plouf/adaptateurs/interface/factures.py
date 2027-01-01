@@ -418,7 +418,7 @@ class EditeurFacture(QWidget):
             bouton("← Retour à la liste", self._retour), "-",
             bouton("Aperçu avant impression", self.apercu),
             bouton("Enregistrer en PDF", self.exporter_pdf),
-            bouton("Imprimer…", self.imprimer),
+            bouton("Imprimer…", self.imprimer, impression=True),
             bouton("Enregistrer", self._enregistrer_et_confirmer,
                    principal=True),
         )

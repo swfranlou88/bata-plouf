@@ -648,7 +648,7 @@ class EditeurDevis(QWidget):
             "-",
             bouton("Aperçu avant impression", self.apercu),
             bouton("Enregistrer en PDF", self.exporter_pdf),
-            bouton("Imprimer…", self.imprimer),
+            bouton("Imprimer…", self.imprimer, impression=True),
             bouton("Chantier", self.chantier),
             bouton("Facturer…", self.facturer),
             bouton("Enregistrer", self._enregistrer_et_confirmer,

@@ -158,7 +158,7 @@ class FicheChantier(QWidget):
         disposition.addWidget(barre(
             bouton("← Retour à la liste", self.ferme.emit),
             "-",
-            bouton("Imprimer la liste…", self.imprimer),
+            bouton("Imprimer la liste…", self.imprimer, impression=True),
             bouton("Ouvrir le devis",
                    lambda: self.devis_demande.emit(self.devis),
                    principal=True),

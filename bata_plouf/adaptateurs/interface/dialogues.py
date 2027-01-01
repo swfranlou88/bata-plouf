@@ -17,7 +17,8 @@ from .commun import (
     apercu_enveloppe, champ_texte, confirmer, decider_sortie, discret,
     ecouter_changements, etiquette_client, marquer_modifications,
     infobulles_si_tronque,
-    liste_deroulante, rendre_cherchable, teinte_modifiee, valeur_date,
+    liste_deroulante, rendre_cherchable, teinte_modifiee, teinter_impression,
+    valeur_date,
 )
 
 # La marge de la maison, appliquée au prix d'achat pour proposer le prix de
@@ -332,6 +333,7 @@ class DialogueClient(DialogueBase):
         self.enveloppe = self.boutons.addButton(
             "Imprimer l'enveloppe…", QDialogButtonBox.ButtonRole.ActionRole)
         self.enveloppe.setAutoDefault(False)
+        teinter_impression(self.enveloppe)
         # C'est l'adresse qu'on vient de taper qui part sur l'enveloppe,
         # pas celle qui dort encore dans le fichier : on prend la fiche
         # telle qu'elle est à l'écran.

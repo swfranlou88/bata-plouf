@@ -8,8 +8,11 @@ adresse du chantier, cadre des totaux.
 
 Deux partis pris la distinguent de la mise en page moderne :
 
-  - pas de couleur. Ces documents partent sur une imprimante laser noir et
-    blanc ; un aplat de couleur y devient un aplat de gris qui mange le texte.
+  - la couleur se compte sur les doigts d'une main. Ces documents partent
+    souvent sur une imprimante laser noir et blanc, où un aplat devient un
+    aplat de gris qui mange le texte : il n'y a donc que le jaune pâle des
+    intitulés de colonnes et le bordeaux du nom de l'entreprise, deux
+    repères qui restent lisibles une fois gris.
   - le cadre du tableau descend jusqu'au bas de la page même quand le devis
     tient en trois lignes. C'est ce qui empêche qu'on y ajoute une ligne après
     signature sans que cela se voie.
@@ -18,6 +21,7 @@ Les blocs suivent la même convention que ceux de blocs.py : une fonction qui
 reçoit le contexte et rend du HTML. L'assemblage est dans document.py.
 """
 
+import re
 from decimal import Decimal
 
 from ...domaine import Ligne, date_fr, euros, nombre
@@ -29,6 +33,12 @@ from .styles import echapper, mm_en_px_css
 
 NOIR = "#000000"
 FILET = f"1px solid {NOIR}"
+# Le jaune des intitulés de colonnes : un fond pâle, qui reste un gris
+# clair sur une imprimante noir et blanc et ne mange donc pas le texte.
+JAUNE = "#ffe680"
+# Le bordeaux du nom de l'entreprise, en haut à droite. Presque noir une
+# fois imprimé en gris, et reconnaissable en couleur.
+BORDEAUX = "#6b0f1a"
 # Un trait horizontal sur toute la largeur. Qt refuse de dessiner la bordure
 # basse de la dernière rangée d'un tableau ; on la pose donc juste en dessous.
 TRAIT = (f"<table width='100%' cellspacing='0' cellpadding='0'><tr>"
@@ -121,7 +131,8 @@ def entete(ctx: Contexte) -> str:
         f"{metiers}</td>"
         f"<td width='32%' align='right' valign='top' "
         f"style=\"font-family:{SERIF}; font-size:{g.taille_police + 1:.1f}pt; "
-        f"font-weight:bold; padding-bottom:8px;\">{nom}</td></tr></table>"
+        f"font-weight:bold; color:{BORDEAUX}; padding-bottom:8px;\">"
+        f"{nom}</td></tr></table>"
         + filet
         + f"<table width='100%' cellspacing='0' cellpadding='0'><tr>"
           f"<td align='center' style=\"font-family:{SERIF}; "
@@ -239,7 +250,8 @@ def tableau(ctx: Contexte) -> str:
 
     entetes = "".join(
         f"<td width='{largeur}%' align='center' "
-        f"style='padding:3px 5px; {_bordures(i, dernier, haut=True, bas=True)}'>"
+        f"style='padding:3px 5px; background-color:{JAUNE}; "
+        f"{_bordures(i, dernier, haut=True, bas=True)}'>"
         f"<b>{echapper(titre)}</b></td>"
         for i, (_, titre, largeur, _align) in enumerate(cols)
     )
@@ -349,13 +361,28 @@ def _rang_final(ctx: Contexte, cols, dernier: int) -> str:
 # --- bas de page ----------------------------------------------------------
 
 
+def _couper_avant_le_code(adresse: str) -> str:
+    """« 4 rue des Chalets, 88120 SAINT-AMÉ » sur deux lignes.
+
+    Une adresse de fiche arrive déjà en deux morceaux ; celle qu'on tape
+    à la main sur le document arrive d'un trait, et s'imprimait d'un
+    trait. On la coupe devant le code postal, là où une enveloppe la
+    couperait.
+    """
+    coupe = re.search(r"[,;]?\s+(\d{5}(?:\s|$).*)$", adresse)
+    if not coupe or coupe.start() == 0:
+        return echapper(adresse)
+    rue = adresse[:coupe.start()].strip().rstrip(",;")
+    return f"{echapper(rue)}<br>{echapper(coupe.group(1).strip())}"
+
+
 def _adresse_chantier(ctx: Contexte) -> str:
     chantier = ctx.chantier
     if chantier:
         return "<br>".join(echapper(x) for x in [
             chantier.adresse, f"{chantier.cp} {chantier.ville}".strip()] if x)
     libre = (getattr(ctx.document, "adresse_chantier", "") or "").strip()
-    return echapper(libre) if libre else ""
+    return _couper_avant_le_code(libre.replace("\n", " ")) if libre else ""
 
 
 def _mentions(ctx: Contexte) -> str:
