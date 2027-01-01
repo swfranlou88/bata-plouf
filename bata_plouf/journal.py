@@ -28,6 +28,22 @@ class Version:
 # rien à personne.
 JOURNAL: tuple[Version, ...] = (
     Version(
+        etiquette="0.4.1",
+        nouveautes=(
+            "Le stock accepte des lignes de simple texte : « reste deux "
+            "palettes dehors », « commander chez Point P ». Ni quantité ni "
+            "unité, juste une note posée entre deux articles, qui se lit "
+            "aussi sur la feuille imprimée.",
+            "Un nom se corrige à nouveau d'un double-clic : le nom d'une "
+            "section, celui d'une ligne libre, le texte d'une note. Le "
+            "glisser-déposer mangeait le double-clic, et l'on ne pouvait "
+            "plus réécrire ce qu'on avait tapé une première fois.",
+            "Le bouton « Modifier » du stock annonce ce qu'il ouvre : la "
+            "quantité d'un article, le nom d'une section, le texte d'une "
+            "note.",
+        ),
+    ),
+    Version(
         etiquette="0.4.0",
         date="28 décembre 2026",
         nouveautes=(

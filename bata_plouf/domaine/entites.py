@@ -447,9 +447,11 @@ class LigneStock(Archivable):
 
     id: str = field(default_factory=nouvel_id)
     # « section » pour un intitulé de rayon — « PVC », « Vis » —, qui ne
-    # porte qu'un nom et commande ce qui le suit ; « article » pour ce
-    # qu'on compte. Le dépôt dicte ses rangements, pas le logiciel : les
-    # sections s'écrivent à la main, dans l'ordre où l'on range.
+    # porte qu'un nom et commande ce qui le suit ; « texte » pour une
+    # note posée entre deux lignes — « reste deux palettes dehors » — qui
+    # ne se compte pas ; « article » pour ce qu'on compte. Le dépôt dicte
+    # ses rangements, pas le logiciel : tout cela s'écrit à la main, dans
+    # l'ordre où l'on range.
     type: str = "article"
     article_id: str = ""
     designation: str = ""
@@ -466,6 +468,15 @@ class LigneStock(Archivable):
     @property
     def est_section(self) -> bool:
         return self.type == "section"
+
+    @property
+    def est_texte(self) -> bool:
+        return self.type == "texte"
+
+    @property
+    def est_article(self) -> bool:
+        """Ce qui se compte. Ni un titre de rayon, ni une note."""
+        return not self.est_section and not self.est_texte
 
     def correspond(self, texte: str) -> bool:
         return texte.lower() in (self.designation or "").lower()

@@ -72,18 +72,27 @@ def _sections(lignes) -> list[tuple[str, list]]:
     return [bloc for bloc in blocs if bloc[1] or bloc[0]]
 
 
+def _rang(depot, ligne, retenues) -> str:
+    if getattr(ligne, "est_texte", False):
+        # Une note traverse le tableau : lui donner une case par colonne
+        # ferait une ligne d'article vide, avec une quantité manquante à
+        # côté d'un texte qui n'en attend pas.
+        return (f"<tr><td colspan='{len(retenues)}' "
+                f"style='border-bottom:{FILET}; padding:4px;'>"
+                f"<i>{echapper(ligne.designation or '')}</i></td></tr>")
+    return "<tr>" + "".join(
+        f"<td align='{_alignement(cle)}' "
+        f"style='border-bottom:{FILET}; padding:4px;'>"
+        f"{_valeur(depot, ligne, cle)}</td>"
+        for cle, _, _, _ in retenues) + "</tr>"
+
+
 def _tableau(depot, lignes, retenues) -> str:
     entetes = "".join(
         f"<th align='{_alignement(cle)}'{_largeur(cle)} "
         f"style='border-bottom:{FILET}; padding:3px 4px;'>{titre}</th>"
         for cle, titre, _, _ in retenues)
-    rangs = "".join(
-        "<tr>" + "".join(
-            f"<td align='{_alignement(cle)}' "
-            f"style='border-bottom:{FILET}; padding:4px;'>"
-            f"{_valeur(depot, ligne, cle)}</td>"
-            for cle, _, _, _ in retenues) + "</tr>"
-        for ligne in lignes)
+    rangs = "".join(_rang(depot, ligne, retenues) for ligne in lignes)
     return (f"<table width='100%' cellspacing='0' cellpadding='0' "
             f"style='font-size:10pt;'>"
             f"<thead><tr>{entetes}</tr></thead>{rangs}</table>")
@@ -93,7 +102,7 @@ def html_stock(depot, lignes, colonnes) -> str:
     """La feuille : l'en-tête, puis un tableau par section."""
     retenues = [c for c in COLONNES_STOCK if c[0] in colonnes] or COLONNES_STOCK[:1]
     societe = depot.societe
-    comptees = [l for l in lignes if not getattr(l, "est_section", False)]
+    comptees = [l for l in lignes if getattr(l, "est_article", True)]
 
     blocs = []
     for titre_section, contenu in _sections(lignes):

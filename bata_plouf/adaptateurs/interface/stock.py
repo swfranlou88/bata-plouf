@@ -31,16 +31,18 @@ class ModeleStock(ModeleListe):
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
         ligne = self.element(index.row())
-        if ligne is not None and ligne.est_section:
+        if ligne is not None and not ligne.est_article:
             if role == Qt.ItemDataRole.FontRole:
                 police = QFont()
-                police.setBold(True)
+                # Le rayon s'annonce en gras ; la note, elle, reste du
+                # texte ordinaire, car elle ne commande rien.
+                police.setBold(ligne.est_section)
                 return police
             if role == Qt.ItemDataRole.BackgroundRole:
-                return QBrush(QColor(0, 0, 0, 28))
-            # Une section n'a ni quantité ni unité : ses cases restent
-            # vides plutôt que d'afficher le zéro d'une ligne qui n'en est
-            # pas une.
+                return QBrush(QColor(0, 0, 0, 28)) if ligne.est_section else None
+            # Ni une section ni une note n'ont de quantité : leurs cases
+            # restent vides plutôt que d'afficher le zéro d'une ligne qui
+            # n'en est pas une.
             if index.column() != 0 and role in (Qt.ItemDataRole.DisplayRole,
                                                 Qt.ItemDataRole.EditRole):
                 return None
@@ -54,7 +56,7 @@ class ModeleStock(ModeleListe):
         drapeaux |= (Qt.ItemFlag.ItemIsDragEnabled
                      | Qt.ItemFlag.ItemIsDropEnabled)
         ligne = self.element(index.row())
-        if ligne is not None and ligne.est_section and index.column() != 0:
+        if ligne is not None and not ligne.est_article and index.column() != 0:
             drapeaux &= ~Qt.ItemFlag.ItemIsEditable
         return drapeaux
 
@@ -75,6 +77,22 @@ class TableauRangeable(QTableView):
         self.setDropIndicatorShown(True)
         self.setDragEnabled(True)
         self.viewport().setAcceptDrops(True)
+
+    def mouseDoubleClickEvent(self, evenement) -> None:
+        """Ouvre la case sous le curseur, sans laisser le glissement gagner.
+
+        La vue sait déplacer ses lignes à la souris, et c'est elle qui
+        reçoit le clic d'abord : le second clic d'un double-clic partait
+        dans un début de glissement, et l'éditeur ne s'ouvrait jamais. On
+        écrivait donc une ligne libre à sa création, puis plus jamais.
+        """
+        index = self.indexAt(evenement.position().toPoint())
+        if index.isValid() and index.flags() & Qt.ItemFlag.ItemIsEditable:
+            self.setCurrentIndex(index)
+            self.edit(index)
+            evenement.accept()
+            return
+        super().mouseDoubleClickEvent(evenement)
 
     def dropEvent(self, evenement) -> None:
         """Dit d'où à où, et laisse la vue ranger ses données.
@@ -103,7 +121,9 @@ class VueStock(VueListe):
     nom = "Stock"
     mot_element = "ligne"
     libelle_nouveau = "Bibliothèque…"
-    libelle_modifier = "Modifier la quantité"
+    # Ce que « Modifier » ouvre dépend de la ligne choisie : la quantité
+    # d'un article, le nom d'une section ou d'une note. Le bouton le dit.
+    libelle_modifier = "Modifier"
     indication_recherche = "Nom de l'article…"
     # La recherche ne mord que sur le nom : c'est la seule colonne en texte.
     colonnes_cherchees = (0,)
@@ -130,6 +150,9 @@ class VueStock(VueListe):
         entetes.setSortIndicatorShown(False)
         entetes.setToolTip("")
         self.modele.tri = None
+        self.tableau.selectionModel().selectionChanged.connect(
+            lambda *_: self._nommer_bouton())
+        self._nommer_bouton()
 
     def fabriquer_modele(self):
         return ModeleStock(self.colonnes())
@@ -157,7 +180,9 @@ class VueStock(VueListe):
     def _nom_affiche(ligne) -> str:
         if ligne.designation:
             return ligne.designation
-        return "(section sans nom)" if ligne.est_section else "(sans nom)"
+        if ligne.est_section:
+            return "(section sans nom)"
+        return "(texte vide)" if ligne.est_texte else "(sans nom)"
 
     def charger(self):
         return self.depot.stock(self.recherche.text().strip(),
@@ -171,7 +196,8 @@ class VueStock(VueListe):
         self.tableau.setDragEnabled(libre)
         self.tableau.setToolTip(
             "" if libre else "Videz la recherche pour déplacer les lignes")
-        articles = len([l for l in self.modele.elements if not l.est_section])
+        self._nommer_bouton()
+        articles = len([l for l in self.modele.elements if l.est_article])
         quoi = "dans la corbeille" if self.archives else "au total"
         self.compteur.setText(f"{articles} ligne(s) {quoi}")
 
@@ -181,11 +207,14 @@ class VueStock(VueListe):
     def libelle(self, ligne):
         if ligne.est_section:
             return f"la section {ligne.designation or '(sans nom)'}"
+        if ligne.est_texte:
+            return f"le texte « {ligne.designation or '(vide)'} »"
         return ligne.designation or "(sans nom)"
 
     def actions(self):
         return [bouton("+ Section", self.nouvelle_section),
                 bouton("+ Ligne libre", self.ligne_libre),
+                bouton("+ Texte libre", self.texte_libre),
                 bouton("Imprimer…", self.imprimer)]
 
     # --- ce qui se tape dans le tableau -----------------------------------
@@ -286,6 +315,19 @@ class VueStock(VueListe):
         self._signaler()
         self._editer(ligne, colonne=0)
 
+    def texte_libre(self) -> None:
+        """Une ligne de texte, sans quantité : une note dans la feuille.
+
+        « Reste deux palettes dehors », « voir avec le fournisseur » :
+        ce qu'on écrirait dans la marge du cahier, et qui n'a pas de
+        quantité à compter.
+        """
+        self.tableau.setFocus()
+        ligne = self.depot.ajouter_ligne_stock(LigneStock(type="texte"),
+                                               apres=self.selection())
+        self._signaler()
+        self._editer(ligne, colonne=0)
+
     def nouvelle_section(self) -> None:
         """Un rayon de plus, au bout de la feuille.
 
@@ -300,7 +342,20 @@ class VueStock(VueListe):
     def modifier(self) -> None:
         ligne = self.selection()
         if ligne is not None:
-            self._editer(ligne, colonne=0 if ligne.est_section else 1)
+            self._editer(ligne, colonne=1 if ligne.est_article else 0)
+
+    def _nommer_bouton(self) -> None:
+        """Dit sur quoi porte « Modifier », puisque cela change."""
+        ligne = self.selection()
+        if ligne is None:
+            libelle = "Modifier"
+        elif ligne.est_article:
+            libelle = "Modifier la quantité"
+        elif ligne.est_section:
+            libelle = "Renommer la section"
+        else:
+            libelle = "Réécrire le texte"
+        self.bouton_modifier.setText(libelle)
 
     def _editer(self, ligne, colonne: int) -> None:
         """Pose le curseur dans la case et ouvre l'éditeur."""
@@ -322,14 +377,14 @@ class VueStock(VueListe):
 
     def imprimer(self) -> None:
         lignes = self.depot.stock()
-        if not [l for l in lignes if not l.est_section]:
+        if not [l for l in lignes if l.est_article]:
             annoncer(self, "Le stock est vide : rien à imprimer")
             return
         dialogue = DialogueImpressionStock(self, lignes)
         if dialogue.exec() != QDialog.DialogCode.Accepted:
             return
         retenues = dialogue.lignes_retenues()
-        if not [l for l in retenues if not l.est_section]:
+        if not [l for l in retenues if l.est_article]:
             annoncer(self, "Aucune ligne retenue : rien à imprimer")
             return
 
@@ -342,9 +397,8 @@ class VueStock(VueListe):
         imprimante.setPageMargins(QMarginsF(15, 12, 15, 12),
                                   QPageLayout.Unit.Millimeter)
         apercu = QPrintPreviewDialog(imprimante, self)
-        dimensionner_apercu(apercu)
+        dimensionner_apercu(apercu, hauteur=1000)
         apercu.setWindowTitle("État du stock")
-        apercu.resize(900, 1000)
         apercu.paintRequested.connect(texte.print_)
         apercu.exec()
 
@@ -382,6 +436,11 @@ class DialogueImpressionStock(QDialog):
                     (ligne.designation or "(section sans nom)").upper())
                 police = element.font()
                 police.setBold(True)
+                element.setFont(police)
+            elif ligne.est_texte:
+                element = QListWidgetItem(ligne.designation or "(texte vide)")
+                police = element.font()
+                police.setItalic(True)
                 element.setFont(police)
             else:
                 element = QListWidgetItem(
