@@ -274,8 +274,10 @@ class EcranAdn(EcranVeille):
                     + self._marge(rangee, k))
 
         if barreau:
-            # La paire : ses deux lettres, et le lien pointillé.
-            for x in range(a + 2, b - 1, 2):
+            # La paire : ses deux lettres, et le lien qui les tient. Les
+            # points se touchent : espacés d'une case sur deux, la
+            # liaison se lisait comme une suite de trous.
+            for x in range(a + 1, b):
                 cases[x] = "·"
                 couleurs[x] = self._teinte(BLEU_SOMBRE, ROUGE_SOMBRE, k)
             cases[a], cases[b] = base, PAIRES[base]
