@@ -79,6 +79,7 @@ class FenetrePrincipale(QMainWindow):
         self.vue_accueil.nouveau_client.connect(self.vue_clients.nouveau)
         self.vue_accueil.nouvelle_facture.connect(self.vue_factures.nouveau)
         self.vue_accueil.mise_a_jour_demandee.connect(self.chercher_mise_a_jour)
+        self.vue_accueil.veille_affichee.connect(self.veiller)
 
         self.vue_devis.ouvrir_demande.connect(self.ouvrir_devis)
         self.vue_devis.facturer_demande.connect(self.facturer_devis)
@@ -346,6 +347,10 @@ class FenetrePrincipale(QMainWindow):
         for vue in self.vues():
             if vue is not self.vue_gabarit:  # son aperçu se régénère tout seul
                 vue.rafraichir()
+        self._chiffres_du_bas()
+
+    def _chiffres_du_bas(self) -> None:
+        """Les comptes de la maison, en bas de la fenêtre."""
         stats = self.depot.statistiques()
         self.statusBar().showMessage(
             f"{stats['devis']} devis · {stats['factures']} factures · "
@@ -354,3 +359,14 @@ class FenetrePrincipale(QMainWindow):
             f"{euros(stats['ht_facture'])} HT facturé · "
             f"{euros(stats['ttc_impaye'])} TTC restant à encaisser"
         )
+
+    def veiller(self, oui: bool) -> None:
+        """Retire la barre du bas pendant l'écran de veille, et la rend après.
+
+        Un écran de veille qui laisse le chiffre d'affaires affiché sous
+        lui n'est plus un écran de veille : on vient de cacher les
+        chiffres en haut, ils se lisaient encore en bas.
+        """
+        self.statusBar().setVisible(not oui)
+        if not oui:
+            self._chiffres_du_bas()

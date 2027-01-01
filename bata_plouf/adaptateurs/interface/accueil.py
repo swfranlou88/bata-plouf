@@ -174,6 +174,9 @@ class VueJournal(QTextBrowser):
 class VueAccueil(QWidget):
     ouvrir_rubrique = Signal(str)
     mise_a_jour_demandee = Signal()
+    # Vrai quand l'écran de veille prend la place : la fenêtre en
+    # profite pour retirer ce qui n'a rien à y faire.
+    veille_affichee = Signal(bool)
     nouveau_devis = Signal()
     nouveau_client = Signal()
     nouvelle_facture = Signal()
@@ -311,6 +314,9 @@ class VueAccueil(QWidget):
         self.onglets.addTab(VueJournal(), "Nouveautés")
         self.onglets.addTab(tableau_de_bord, "Tableau de bord")
         self.onglets.addTab(self.veille, "Veille")
+        self.onglets.currentChanged.connect(
+            lambda _: self.veille_affichee.emit(
+                self.onglets.currentWidget() is self.veille))
 
         disposition = QVBoxLayout(self)
         disposition.setContentsMargins(22, 18, 22, 18)
@@ -322,6 +328,12 @@ class VueAccueil(QWidget):
         disposition.addWidget(self.fete)
         disposition.addWidget(self.bandeau_maj)
         disposition.addWidget(self.onglets, 1)
+
+    def hideEvent(self, evenement) -> None:
+        # On quitte l'accueil : la veille s'arrête, et ce que la fenêtre
+        # cachait pour elle revient.
+        self.veille_affichee.emit(False)
+        super().hideEvent(evenement)
 
     def showEvent(self, evenement) -> None:
         """Les nouveautés au démarrage, un écran de veille ensuite.
@@ -339,6 +351,8 @@ class VueAccueil(QWidget):
             return
         self.tirer_une_veille()
         self.onglets.setCurrentWidget(self.veille)
+        # setCurrentWidget n'émet rien si l'onglet était déjà celui-là.
+        self.veille_affichee.emit(True)
 
     def tirer_une_veille(self) -> None:
         """Remplace le décor par un autre, pris au hasard."""
